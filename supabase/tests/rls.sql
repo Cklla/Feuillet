@@ -226,6 +226,9 @@ select pg_temp.accepte_livre('ROMAN', 'publisher', $$repeat('x', 200)$$);
 select pg_temp.accepte_livre('ROMAN', 'authors', $$array(select 'a' from generate_series(1, 50))$$);
 select pg_temp.refuse_livre('ROMAN', 'authors', $$array(select 'a' from generate_series(1, 51))$$);
 select pg_temp.refuse_livre('ROMAN', 'authors', $$array[repeat('x', 2001)]$$);
+select pg_temp.refuse_livre('ROMAN', 'authors', $$array['a', null]$$);
+select pg_temp.refuse_livre('ROMAN', 'authors', $$array['a', '']$$);
+select pg_temp.accepte_livre('ROMAN', 'authors', $$array['a', 'b']$$);
 
 -- ISBN : 13 chiffres.
 select pg_temp.accepte_livre('ROMAN', 'isbn13', $$'9782070541270'$$);
@@ -274,7 +277,8 @@ select pg_temp.refuse_livre('MANGA', 'volume_count', '0');
 select pg_temp.refuse_livre('MANGA', 'volume_count', '10000');
 select pg_temp.refuse_livre('ROMAN', 'volume_count', '3');
 
--- Rang dans la saga : 0 à 9999, et seulement pour un roman rattaché à une saga.
+-- Rang dans la saga : 0 à 9999, et pas de rang ni de saga pour un manga. Un roman dont la saga a
+-- été supprimée garde son rang : seul `saga_id` est remis à null.
 select pg_temp.refuse_livre('MANGA', 'saga_position', '1');
 select pg_temp.refuse_livre('ROMAN', 'saga_position', '-1');
 select pg_temp.refuse($q$insert into feuillet.book (id, kind, title, status, saga_id)

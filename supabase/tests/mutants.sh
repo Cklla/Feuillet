@@ -48,6 +48,9 @@ mutant tome_sans_type \
 # Statut inconnu accepté.
 mutant check_statut \
     "s/check \(status in \('A_LIRE', 'EN_COURS', 'LU', 'ABANDONNE'\)\)/check (status is not null)/"
+# Auteurs : éléments nuls ou vides acceptés.
+mutant check_auteurs_vides \
+    "s/ and array_position\(authors, null\) is null and array_position\(authors, ''\) is null//"
 # Couverture en http acceptée.
 mutant check_couverture \
     "s/ and cover_url like 'https:\/\/%'//"
