@@ -1,51 +1,29 @@
 package fr.cklla.feuillet
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import dagger.hilt.android.AndroidEntryPoint
+import fr.cklla.feuillet.ui.FeuilletRoot
 import fr.cklla.feuillet.ui.theme.FeuilletTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Thème sombre définitif : les barres système gardent des icônes claires, visibles sur
+        // notre fond quasi-noir, quel que soit le réglage clair ou sombre de l'appareil.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContent {
             FeuilletTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(innerPadding),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppTitle()
-                    }
-                }
+                FeuilletRoot()
             }
         }
-    }
-}
-
-@Composable
-private fun AppTitle() {
-    Text(text = stringResource(R.string.app_name))
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun AppTitlePreview() {
-    FeuilletTheme {
-        AppTitle()
     }
 }
