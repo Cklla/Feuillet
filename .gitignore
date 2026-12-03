@@ -41,3 +41,16 @@ WORK.md
 
 # Other
 docs/
+
+# Réglages locaux de l'éditeur en ligne de commande
+.claude/
+
+# Secrets et signature
+keystore.properties
+.env*
+
+# Supabase local et fonctions
+supabase/.temp/
+supabase/.branches/
+supabase/functions/**/.env
+deno.lock
