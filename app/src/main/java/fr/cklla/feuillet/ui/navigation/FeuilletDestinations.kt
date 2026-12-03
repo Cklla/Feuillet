@@ -1,0 +1,24 @@
+package fr.cklla.feuillet.ui.navigation
+
+import fr.cklla.feuillet.ui.AppTab
+
+/**
+ * Routes de navigation de l'app (Navigation Compose).
+ *
+ * Les 3 onglets sont des destinations de premier niveau, empilées une seule fois grâce à
+ * `popUpTo` / `restoreState` dans `FeuilletRoot`. Les fiches viendront par-dessus, sans barre
+ * de navigation basse.
+ */
+object FeuilletDestinations {
+    const val BIBLIOTHEQUE = "bibliotheque"
+    const val RECHERCHE = "recherche"
+    const val COMPTE = "compte"
+}
+
+/** Route associée à chaque onglet de la navigation basse. */
+val AppTab.route: String
+    get() = when (this) {
+        AppTab.BIBLIOTHEQUE -> FeuilletDestinations.BIBLIOTHEQUE
+        AppTab.RECHERCHE -> FeuilletDestinations.RECHERCHE
+        AppTab.COMPTE -> FeuilletDestinations.COMPTE
+    }
