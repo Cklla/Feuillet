@@ -72,8 +72,10 @@ create table feuillet.book (
     title text not null check (char_length(title) between 1 and 300),
     original_title text check (char_length(original_title) <= 300),
     -- Liste courte : la taille cumulée est bornée pour empêcher une ligne anormalement grosse.
+    -- Aucun élément nul ni vide : un client strict ignorerait le livre entier à la lecture.
     authors text[] not null default '{}'
-        check (cardinality(authors) <= 50 and char_length(array_to_string(authors, ' ')) <= 2000),
+        check (cardinality(authors) <= 50 and char_length(array_to_string(authors, ' ')) <= 2000
+            and array_position(authors, null) is null and array_position(authors, '') is null),
     publisher text check (char_length(publisher) <= 200),
     -- Pour un manga : celui du tome 1 français.
     isbn13 text check (isbn13 ~ '^[0-9]{13}$'),
@@ -105,6 +107,8 @@ create table feuillet.book (
     constraint book_synopsis_coherent_check
         check ((synopsis is null) = (synopsis_source is null or synopsis_source = 'AUCUN')),
     -- Une saga ne regroupe que des romans ; le nombre de tomes ne vaut que pour un manga.
+    -- Quand la saga est supprimée, `saga_position` reste : les clients l'ignorent si `saga_id`
+    -- est vide.
     constraint book_saga_roman_check
         check ((saga_id is null and saga_position is null) or kind = 'ROMAN'),
     constraint book_volume_count_manga_check check (volume_count is null or kind = 'MANGA'),
