@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +23,9 @@ import fr.cklla.feuillet.ui.login.AuthGateViewModel
 import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
 import fr.cklla.feuillet.ui.navigation.route
+import fr.cklla.feuillet.ui.recherche.ApercuScreen
 import fr.cklla.feuillet.ui.recherche.RechercheScreen
+import fr.cklla.feuillet.ui.recherche.RechercheViewModel
 import fr.cklla.feuillet.ui.theme.BackgroundDark
 
 /**
@@ -76,7 +79,28 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(FeuilletDestinations.BIBLIOTHEQUE) { BibliothequeScreen() }
-            composable(FeuilletDestinations.RECHERCHE) { RechercheScreen() }
+            composable(FeuilletDestinations.RECHERCHE) {
+                val viewModel: RechercheViewModel = hiltViewModel()
+                RechercheScreen(
+                    viewModel = viewModel,
+                    onOpenPreview = { key ->
+                        viewModel.openPreview(key)
+                        navController.navigate(FeuilletDestinations.APERCU)
+                    },
+                )
+            }
+            composable(FeuilletDestinations.APERCU) { entry ->
+                // Même ViewModel que la Recherche : l'aperçu lit le résultat choisi et l'état « Ajouté ».
+                val searchEntry = remember(entry) { navController.getBackStackEntry(FeuilletDestinations.RECHERCHE) }
+                val viewModel: RechercheViewModel = hiltViewModel(searchEntry)
+                ApercuScreen(
+                    viewModel = viewModel,
+                    onBack = {
+                        viewModel.closePreview()
+                        navController.popBackStack()
+                    },
+                )
+            }
             composable(FeuilletDestinations.COMPTE) { CompteScreen() }
         }
     }

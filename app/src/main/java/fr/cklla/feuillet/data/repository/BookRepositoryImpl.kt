@@ -116,6 +116,9 @@ class BookRepositoryImpl @Inject constructor(
     // L'UUID est généré ici plutôt que par Room (qui ne sait pas auto-générer un id texte) : Room et
     // le serveur partagent exactement le même id, ce qui rend le rejeu d'un envoi idempotent.
     override suspend fun addBook(book: Book): Resource<String> = runCatching {
+        // Le serveur refuse un titre vide : mieux vaut le refuser ici que d'accepter le livre, de voir
+        // son envoi rejeté définitivement, puis de le voir disparaître de la bibliothèque.
+        require(book.title.isNotBlank()) { "Titre vide" }
         val id = book.id.ifBlank { UUID.randomUUID().toString() }
         val withId = book.copy(id = id, finishedAt = resolveFinishedAt(previous = null, book))
         transactions.run {
@@ -130,6 +133,7 @@ class BookRepositoryImpl @Inject constructor(
     )
 
     override suspend fun updateBook(book: Book): Resource<Unit> = runCatching {
+        require(book.title.isNotBlank()) { "Titre vide" }
         writeMutex.withLock {
             transactions.run {
                 val previous = bookDao.getByIdOnce(book.id) ?: error("Livre introuvable")

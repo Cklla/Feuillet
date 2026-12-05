@@ -126,13 +126,19 @@ class SearchResolverTest {
     }
 
     @Test
-    fun `le titre egal a la saisie passe avant celui qui la contient`() {
+    fun `le titre egal a la saisie passe en tete, le reste garde l'ordre des sources`() {
         val long = record("Les aventures de Shining", ark = "ark:/long")
         val exact = record("Shining", ark = "ark:/exact")
         val prefix = record("Shining Girl", ark = "ark:/prefix")
-        val other = record("Autre chose", ark = "ark:/other")
-        val keys = SearchResolver.resolve("shining", listOf(other, long, prefix, exact), emptyList(), now).map { it.key }
-        assertEquals(listOf("bnf:ark:/exact", "bnf:ark:/prefix", "bnf:ark:/long", "bnf:ark:/other"), keys)
+        val keys = SearchResolver.resolve("shining", listOf(prefix, long, exact), emptyList(), now).map { it.key }
+        assertEquals(listOf("bnf:ark:/exact", "bnf:ark:/prefix", "bnf:ark:/long"), keys)
+    }
+
+    @Test
+    fun `les manga passent avant les romans a rang egal`() {
+        val roman = record("Autre chose", ark = "ark:/r")
+        val keys = SearchResolver.resolve("punpun", listOf(roman), listOf(manga(1, "Goodnight Punpun", french = "Bonne nuit Punpun")), now).map { it.key }
+        assertEquals(listOf("mb:1", "bnf:ark:/r"), keys)
     }
 
     @Test

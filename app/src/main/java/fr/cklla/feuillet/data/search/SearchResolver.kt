@@ -103,19 +103,13 @@ object SearchResolver {
     private fun completeness(record: BnfRecord): Int =
         (if (record.synopsis != null) 2 else 0) + (if (record.isbn13 != null) 1 else 0)
 
-    /** Titre égal à la saisie d'abord, puis qui commence par elle, puis qui la contient, puis le reste ; l'ordre des sources est gardé à rang égal. */
+    /**
+     * Le titre égal à la saisie passe en tête ; le reste garde l'ordre de pertinence des sources (manga,
+     * puis romans). Trier aussi sur « commence par » ferait passer devant la série que l'on cherche
+     * des séries dont le titre n'a qu'un mot en commun avec elle.
+     */
     private fun rank(query: String, results: List<SearchResult>): List<SearchResult> {
         val q = normalizeTitle(query)
-        fun rankOf(result: SearchResult): Int {
-            val t = normalizeTitle(result.title)
-            return when {
-                q.isEmpty() -> 3
-                t == q -> 0
-                t.startsWith(q) -> 1
-                t.contains(q) -> 2
-                else -> 3
-            }
-        }
-        return results.sortedBy(::rankOf)
+        return results.sortedBy { if (q.isNotEmpty() && normalizeTitle(it.title) == q) 0 else 1 }
     }
 }
