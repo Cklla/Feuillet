@@ -1,5 +1,6 @@
 package fr.cklla.feuillet.ui.navigation
 
+import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.ui.AppTab
 
 /**
@@ -31,6 +32,24 @@ object FeuilletDestinations {
     const val SAGA = "saga/{$SAGA_ARG_ID}"
 
     fun saga(id: String): String = "saga/$id"
+
+    /**
+     * Récap annuel (sans barre basse) : le bilan d'une année, la liste des livres lus ce année-là
+     * (tous types, ou un seul) et le récap en images. Le type vaut [RECAP_KIND_ALL] pour tous les types,
+     * sinon un nom de `BookKind`.
+     */
+    const val RECAP_ARG_YEAR = "year"
+    const val RECAP_ARG_KIND = "kind"
+    const val RECAP_KIND_ALL = "TOUS"
+    const val RECAP = "recap/{$RECAP_ARG_YEAR}"
+    const val RECAP_BOOKS = "recap/{$RECAP_ARG_YEAR}/livres/{$RECAP_ARG_KIND}"
+    const val RECAP_STORY = "recap/{$RECAP_ARG_YEAR}/images"
+
+    fun recap(year: Int): String = "recap/$year"
+
+    fun recapStory(year: Int): String = "recap/$year/images"
+
+    fun recapBooks(year: Int, kind: BookKind?): String = "recap/$year/livres/${kind?.name ?: RECAP_KIND_ALL}"
 }
 
 /** Route associée à chaque onglet de la navigation basse. */
