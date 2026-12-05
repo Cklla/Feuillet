@@ -81,6 +81,7 @@ class RechercheViewModelTest {
         override suspend fun setNotes(id: String, notes: String): Resource<Unit> = error("non utilisé")
         override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
         override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
+        override suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit> = error("non utilisé")
     }
 
     private fun roman(key: String, title: String = "Shining") = SearchResult(key = key, kind = BookKind.ROMAN, title = title, authors = listOf("Stephen King"), isbn13 = null)

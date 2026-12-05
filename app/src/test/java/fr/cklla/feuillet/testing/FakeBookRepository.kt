@@ -57,6 +57,9 @@ class FakeBookRepository(
     override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> =
         change(id, "setOwnsDigital($id, $owns)") { it.copy(ownsDigital = owns) }
 
+    override suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit> =
+        change(id, "setVolumeCount($id, $count)") { it.copy(volumeCount = count) }
+
     override suspend fun updateSynopsis(id: String, synopsis: String?, source: SynopsisSource, fetchedAt: Long): Resource<Unit> =
         change(id, "updateSynopsis($id, $source)") { it.copy(synopsis = synopsis, synopsisSource = source, synopsisFetchedAt = fetchedAt) }
 

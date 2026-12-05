@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
+import fr.cklla.feuillet.domain.model.NextVolume
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Saga
 import fr.cklla.feuillet.domain.model.SynopsisSource
@@ -11,8 +12,10 @@ import fr.cklla.feuillet.domain.repository.SynopsisTranslator
 import fr.cklla.feuillet.domain.repository.TranslationResult
 import fr.cklla.feuillet.domain.repository.TranslationSource
 import fr.cklla.feuillet.domain.synopsis.TranslateSynopsisUseCase
+import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.domain.util.TimeSource
 import fr.cklla.feuillet.testing.FakeBookRepository
+import fr.cklla.feuillet.testing.FakeVolumeRepository
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +60,10 @@ class FicheLivreViewModelTest {
     )
     private val repo = FakeBookRepository(MutableStateFlow(listOf(roman)))
     private val translator = FakeTranslator()
+    private val volumeRepo = FakeVolumeRepository()
+    private val manga = Book(
+        id = "b1", kind = BookKind.MANGA, title = "Punpun", status = ReadStatus.A_LIRE, volumeCount = 3,
+    )
 
     private fun TestScope.viewModel(): FicheLivreViewModel {
         val timeSource = object : TimeSource {
@@ -66,6 +73,8 @@ class FicheLivreViewModelTest {
         val vm = FicheLivreViewModel(
             savedStateHandle = SavedStateHandle(mapOf("id" to "b1")),
             books = repo,
+            volumeRepository = volumeRepo,
+            setVolumeRead = SetVolumeReadUseCase(repo, volumeRepo),
             timeSource = timeSource,
             translateSynopsis = TranslateSynopsisUseCase(repo, translator, timeSource),
         )
@@ -280,5 +289,87 @@ class FicheLivreViewModelTest {
         vm.onSynopsisToggled(); runCurrent()
 
         assertTrue(translator.calls.isEmpty())
+    }
+
+    @Test
+    fun `un roman n'a pas de tomes`() = runTest(dispatcher) {
+        assertNull(viewModel().uiState.value.volumes)
+    }
+
+    @Test
+    fun `un manga montre ses tomes, sa progression et le prochain tome`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(status = ReadStatus.EN_COURS))
+        volumeRepo.read.value = mapOf("b1" to setOf(1))
+
+        val volumes = viewModel().uiState.value.volumes!!
+
+        assertEquals(listOf(1, 2, 3), volumes.cells)
+        assertEquals(1, volumes.readCount)
+        assertEquals(NextVolume.Available(2), volumes.next)
+    }
+
+    @Test
+    fun `cocher un tome l'ecrit puis passe le manga A lire a En cours`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        val vm = viewModel()
+
+        vm.onVolumeToggled(1)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeRead(b1, 1, true)"), volumeRepo.calls)
+        assertEquals(ReadStatus.EN_COURS, vm.uiState.value.book?.status)
+        assertEquals(setOf(1), vm.uiState.value.volumes?.read)
+    }
+
+    @Test
+    fun `toucher un tome lu le decoche`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(status = ReadStatus.EN_COURS))
+        volumeRepo.read.value = mapOf("b1" to setOf(1, 2))
+        val vm = viewModel()
+
+        vm.onVolumeToggled(2)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeRead(b1, 2, false)"), volumeRepo.calls)
+        assertEquals(setOf(1), vm.uiState.value.volumes?.read)
+    }
+
+    @Test
+    fun `tout cocher lit tous les tomes parus et passe le manga a Lu`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        val vm = viewModel()
+
+        vm.onMarkAllVolumesRead()
+        runCurrent()
+
+        assertEquals(setOf(1, 2, 3), vm.uiState.value.volumes?.read)
+        assertEquals(ReadStatus.LU, vm.uiState.value.book?.status)
+        assertEquals(NextVolume.Completed, vm.uiState.value.volumes?.next)
+    }
+
+    @Test
+    fun `changer le nombre de tomes ne reecrit que cette colonne puis recalcule le statut`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(status = ReadStatus.LU))
+        volumeRepo.read.value = mapOf("b1" to setOf(1, 2, 3))
+        val vm = viewModel()
+
+        vm.onVolumeCountChanged(4)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeCount(b1, 4)", "setStatus(b1, EN_COURS)"), repo.calls)
+        assertEquals(4, vm.uiState.value.book?.volumeCount)
+    }
+
+    @Test
+    fun `une ecriture de tome refusee est signalee sans changer le statut`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        volumeRepo.failWrites = true
+        val vm = viewModel()
+
+        vm.onVolumeToggled(1)
+        runCurrent()
+
+        assertTrue(vm.uiState.value.writeFailed)
+        assertEquals(ReadStatus.A_LIRE, vm.uiState.value.book?.status)
     }
 }

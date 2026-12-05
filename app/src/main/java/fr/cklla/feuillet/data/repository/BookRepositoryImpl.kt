@@ -19,6 +19,9 @@ import fr.cklla.feuillet.data.sync.enqueueSagaUpdate
 import fr.cklla.feuillet.di.ApplicationScope
 import fr.cklla.feuillet.domain.model.AuthUser
 import fr.cklla.feuillet.domain.model.Book
+import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.model.MAX_VOLUME_COUNT
+import fr.cklla.feuillet.domain.model.MIN_VOLUME_COUNT
 import fr.cklla.feuillet.domain.model.MAX_RATING
 import fr.cklla.feuillet.domain.model.MIN_RATING
 import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
@@ -233,6 +236,13 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> =
         mutateBook(id, "Impossible d'enregistrer le format de ce livre.") { it.copy(ownsDigital = owns) }
+
+    override suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer le nombre de tomes de cette série.") { before ->
+            require(count == null || count in MIN_VOLUME_COUNT..MAX_VOLUME_COUNT) { "Nombre de tomes hors borne" }
+            check(before.kind == BookKind.MANGA) { "Pas de nombre de tomes pour un roman" }
+            before.copy(volumeCount = count)
+        }
 
     // La date de fin est dérivée à chaque transition de statut plutôt que laissée à l'écran : un seul
     // point de vérité pour « quand ce livre est-il devenu Lu ou Abandonné ».

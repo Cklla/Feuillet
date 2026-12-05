@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.cklla.feuillet.domain.model.Book
+import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.takeWithinLimit
 import fr.cklla.feuillet.domain.repository.BookRepository
+import fr.cklla.feuillet.domain.repository.VolumeRepository
 import fr.cklla.feuillet.domain.synopsis.TranslateSynopsisUseCase
+import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.domain.util.TimeSource
 import fr.cklla.feuillet.domain.util.selectableFinishedYears
 import fr.cklla.feuillet.ui.bibliotheque.finishedYear
@@ -25,9 +28,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +54,8 @@ const val NOTES_SAVE_DELAY_MILLIS = 600L
 class FicheLivreViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val books: BookRepository,
+    volumeRepository: VolumeRepository,
+    private val setVolumeRead: SetVolumeReadUseCase,
     private val timeSource: TimeSource,
     translateSynopsis: TranslateSynopsisUseCase,
 ) : ViewModel() {
@@ -61,7 +68,12 @@ class FicheLivreViewModel @Inject constructor(
 
     private val bookFlow: Flow<Book?> = books.observeBookById(bookId)
 
-    val uiState: StateFlow<FicheLivreUiState> = combine(
+    private val readVolumes: Flow<Set<Int>> = bookFlow
+        .map { it?.takeIf { book -> book.kind == BookKind.MANGA }?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptySet()) else volumeRepository.observeReadVolumes(id) }
+
+    private val bookState: Flow<FicheLivreUiState> = combine(
         bookFlow,
         bookFlow.flatMapLatest { book -> book?.sagaId?.let(books::observeSagaById) ?: flowOf(null) },
         notesDraft,
@@ -80,6 +92,11 @@ class FicheLivreViewModel @Inject constructor(
             synopsis = synopsis,
             writeFailed = failed,
         )
+    }
+
+    val uiState: StateFlow<FicheLivreUiState> = combine(bookState, readVolumes) { state, read ->
+        val manga = state.book?.takeIf { it.kind == BookKind.MANGA }
+        state.copy(volumes = manga?.let { volumesUiState(it.volumeCount, read) })
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -116,6 +133,17 @@ class FicheLivreViewModel @Inject constructor(
         val owns = uiState.value.book?.ownsDigital ?: return
         write { books.setOwnsDigital(bookId, !owns) }
     }
+
+    /** Coche le tome s'il n'est pas lu, le décoche sinon. */
+    fun onVolumeToggled(volume: Int) {
+        val read = uiState.value.volumes?.read ?: return
+        write { setVolumeRead(bookId, volume, volume !in read) }
+    }
+
+    fun onMarkAllVolumesRead() = write { setVolumeRead.markAllRead(bookId) }
+
+    /** Nombre de tomes parus ; `null` pour dire qu'il est inconnu. */
+    fun onVolumeCountChanged(count: Int?) = write { setVolumeRead.setVolumeCount(bookId, count) }
 
     // Coupé à la saisie, sous les yeux de l'utilisateur, plutôt qu'à l'envoi où la fin disparaîtrait sans qu'il le voie.
     fun onNotesChanged(text: String) {

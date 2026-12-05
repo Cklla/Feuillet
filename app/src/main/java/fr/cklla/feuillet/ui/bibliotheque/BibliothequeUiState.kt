@@ -13,4 +13,6 @@ data class BibliothequeUiState(
     val selectedYear: Int? = null,
     /** Filtre par type, `null` = tous les types. S'applique sur tous les statuts. */
     val selectedKind: BookKind? = null,
+    /** Prochain tome à lire des séries de manga En cours, par id de livre (voir [nextVolumes]). */
+    val nextVolumes: Map<String, Int> = emptyMap(),
 )

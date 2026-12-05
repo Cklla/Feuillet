@@ -85,6 +85,7 @@ fun FicheLivreScreen(
 private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheLivreViewModel) {
     var showYearDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
+    var showVolumeCountDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -124,6 +125,15 @@ private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheL
             if (state.canEditYear) {
                 FinishedYearRow(status = book.status, year = state.finishedYear, onClick = { showYearDialog = true })
             }
+        }
+
+        state.volumes?.let { volumes ->
+            VolumesSection(
+                state = volumes,
+                onToggle = viewModel::onVolumeToggled,
+                onMarkAll = viewModel::onMarkAllVolumesRead,
+                onEditCount = { showVolumeCountDialog = true },
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,6 +178,16 @@ private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheL
                 viewModel.onYearSelected(it)
             },
             onDismiss = { showYearDialog = false },
+        )
+    }
+    if (showVolumeCountDialog && state.volumes != null) {
+        VolumeCountDialog(
+            current = state.volumes.volumeCount,
+            onConfirm = {
+                showVolumeCountDialog = false
+                viewModel.onVolumeCountChanged(it)
+            },
+            onDismiss = { showVolumeCountDialog = false },
         )
     }
     if (showRemoveDialog) {
