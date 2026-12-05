@@ -17,6 +17,7 @@
     <string name="filter_type_tous">Tous les types</string>
     <string name="filter_kind_roman">Romans</string>
     <string name="filter_kind_manga">Manga</string>
+    <string name="filter_kind_sagas">Sagas</string>
 
     <!-- Types -->
     <string name="book_kind_roman">Roman</string>
@@ -31,6 +32,14 @@
     <string name="empty_message_en_cours">Aucune lecture en cours.</string>
     <string name="empty_message_lu">Aucun livre lu pour l\'instant.</string>
     <string name="empty_message_abandonne">Aucun livre abandonné.</string>
+    <string name="empty_message_sagas">Aucune saga ici. Les romans d\'une saga ajoutés depuis la recherche s\'y regroupent.</string>
+    <string name="saga_kind_label">Saga</string>
+    <string name="saga_tome_unnumbered">–</string>
+    <plurals name="apercu_add_other_tomes">
+        <item quantity="one">Ajouter l\'autre tome trouvé</item>
+        <item quantity="many">Ajouter les %1$d autres tomes trouvés</item>
+        <item quantity="other">Ajouter les %1$d autres tomes trouvés</item>
+    </plurals>
 
     <!-- Fiche d'un livre -->
     <string name="fiche_status_label">Statut</string>

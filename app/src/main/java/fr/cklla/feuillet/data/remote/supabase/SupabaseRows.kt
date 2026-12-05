@@ -233,5 +233,9 @@ internal fun isPermanentFailure(code: String?): Boolean =
 /** Violation d'unicité (`23505`) : la ligne existe déjà. */
 internal fun isAlreadyExists(code: String?): Boolean = code == UNIQUE_VIOLATION
 
+/** Violation de clé étrangère (`23503`) : la ligne désignée n'existe pas. */
+internal fun isMissingReference(code: String?): Boolean = code == FOREIGN_KEY_VIOLATION
+
 private const val UNIQUE_VIOLATION = "23505"
+private const val FOREIGN_KEY_VIOLATION = "23503"
 private const val SQLSTATE_LENGTH = 5

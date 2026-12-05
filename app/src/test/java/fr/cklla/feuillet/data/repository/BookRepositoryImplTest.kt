@@ -304,6 +304,92 @@ class BookRepositoryImplTest {
         assertEquals(listOf(PendingOperationKind.DELETE_BOOK to id), operations())
     }
 
+    // --- sagas ---
+
+    private fun tome(title: String, position: Int?) = roman(title = title).copy(sagaPosition = position)
+
+    private suspend fun addInSaga(book: Book, sagaTitle: String): String =
+        (repository.addBookInSaga(book, sagaTitle) as Resource.Success).data
+
+    @Test
+    fun `addBookInSaga cree la saga puis son tome, dans cet ordre dans la file`() = runTest {
+        val id = addInSaga(tome("Harry Potter à l'école des sorciers", 1), "Harry Potter")
+
+        val saga = repository.observeSagas().first().single()
+        assertEquals("Harry Potter", saga.title)
+        assertEquals(saga.id, repository.observeBookById(id).first()!!.sagaId)
+        assertEquals(1, repository.observeBookById(id).first()!!.sagaPosition)
+        assertEquals(
+            listOf(PendingOperationKind.INSERT_SAGA to saga.id, PendingOperationKind.INSERT_BOOK to id),
+            operations(),
+        )
+    }
+
+    @Test
+    fun `un second tome rejoint la saga existante meme ecrite autrement`() = runTest {
+        addInSaga(tome("Tome un", 1), "Harry Potter")
+        val second = addInSaga(tome("Tome deux", 2), "  harry potter ")
+
+        val sagas = repository.observeSagas().first()
+        assertEquals(1, sagas.size)
+        assertEquals(sagas.single().id, repository.observeBookById(second).first()!!.sagaId)
+        assertEquals(1, outbox.pending.count { it.operationKind == PendingOperationKind.INSERT_SAGA })
+    }
+
+    @Test
+    fun `un manga ne peut pas entrer dans une saga`() = runTest {
+        val manga = Book(kind = BookKind.MANGA, title = "Berserk", status = ReadStatus.A_LIRE)
+
+        assertTrue(repository.addBookInSaga(manga, "Berserk") is Resource.Error)
+
+        assertTrue(repository.observeBooks().first().isEmpty())
+        assertTrue(repository.observeSagas().first().isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `un titre de saga vide est refuse sans rien enregistrer`() = runTest {
+        assertTrue(repository.addBookInSaga(tome("Dune", 1), "   ") is Resource.Error)
+
+        assertTrue(repository.observeBooks().first().isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `retirer un tome garde la saga tant qu'il en reste un`() = runTest {
+        val first = addInSaga(tome("Tome un", 1), "Harry Potter")
+        addInSaga(tome("Tome deux", 2), "Harry Potter")
+
+        repository.deleteBook(first)
+
+        assertEquals(1, repository.observeSagas().first().size)
+        assertEquals(0, outbox.pending.count { it.operationKind == PendingOperationKind.DELETE_SAGA })
+    }
+
+    @Test
+    fun `retirer le dernier tome supprime aussi la saga, apres le livre`() = runTest {
+        val only = addInSaga(tome("Tome un", 1), "Harry Potter")
+        outbox.clearAll()
+
+        repository.deleteBook(only)
+
+        assertTrue(repository.observeSagas().first().isEmpty())
+        assertEquals(
+            listOf(PendingOperationKind.DELETE_BOOK, PendingOperationKind.DELETE_SAGA),
+            outbox.pending.map { it.operationKind },
+        )
+    }
+
+    @Test
+    fun `retirer un roman sans saga ne supprime aucune saga`() = runTest {
+        addInSaga(tome("Tome un", 1), "Harry Potter")
+        val alone = add(roman())
+
+        repository.deleteBook(alone)
+
+        assertEquals(1, repository.observeSagas().first().size)
+    }
+
     @Test
     fun `les livres sont observes par ordre alphabetique`() = runTest {
         add(roman(title = "Zadig"))

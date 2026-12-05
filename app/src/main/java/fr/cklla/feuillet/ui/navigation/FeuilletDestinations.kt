@@ -22,6 +22,12 @@ object FeuilletDestinations {
     const val LIVRE = "livre/{$LIVRE_ARG_ID}"
 
     fun livre(id: String): String = "livre/$id"
+
+    /** Fiche d'une saga, ouverte depuis la Bibliothèque ou depuis la fiche d'un de ses tomes (sans barre basse). */
+    const val SAGA_ARG_ID = "id"
+    const val SAGA = "saga/{$SAGA_ARG_ID}"
+
+    fun saga(id: String): String = "saga/$id"
 }
 
 /** Route associée à chaque onglet de la navigation basse. */

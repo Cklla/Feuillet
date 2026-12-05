@@ -3,7 +3,10 @@ package fr.cklla.feuillet.ui.bibliotheque
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.saga.sagaSummaries
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.repository.VolumeRepository
 import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
@@ -27,23 +30,40 @@ class BibliothequeViewModel @Inject constructor(
     private val selectedFilter = MutableStateFlow(BibliothequeFilter.TOUS)
     private val selectedYear = MutableStateFlow<Int?>(null)
     private val selectedKind = MutableStateFlow<BookKind?>(null)
+    private val showSagas = MutableStateFlow(false)
 
-    val uiState: StateFlow<BibliothequeUiState> = combine(
+    private data class Collection(
+        val books: List<Book>,
+        val sagas: List<Saga>,
+        val readVolumes: Map<String, Set<Int>>,
+    )
+
+    private data class Selection(val filter: BibliothequeFilter, val year: Int?, val kind: BookKind?, val sagas: Boolean)
+
+    private val collection = combine(
         bookRepository.observeBooks(),
-        selectedFilter,
-        selectedYear,
-        selectedKind,
+        bookRepository.observeSagas(),
         volumeRepository.observeAllReadVolumes(),
-    ) { books, filter, year, kind, readVolumes ->
+        ::Collection,
+    )
+
+    private val selection = combine(selectedFilter, selectedYear, selectedKind, showSagas, ::Selection)
+
+    val uiState: StateFlow<BibliothequeUiState> = combine(collection, selection) { data, chosen ->
         val zone = timeSource.zone
+        val (books, sagas, readVolumes) = data
+        val (filter, year, kind, onlySagas) = chosen
+        val summaries = sagaSummaries(sagas, books)
         BibliothequeUiState(
             isLoading = false,
-            visibleBooks = filterBooks(books, filter, zone, year, kind),
+            visibleBooks = if (onlySagas) emptyList() else filterBooks(books, filter, zone, year, kind),
             selectedFilter = filter,
-            filterCounts = countByFilter(books),
-            availableYears = availableFinishedYears(books, filter, zone),
+            filterCounts = if (onlySagas) countSagasByFilter(summaries) else countByFilter(books),
+            availableYears = if (onlySagas) emptyList() else availableFinishedYears(books, filter, zone),
             selectedYear = year,
             selectedKind = kind,
+            showSagas = onlySagas,
+            visibleSagas = if (onlySagas) filterSagas(summaries, filter) else emptyList(),
             nextVolumes = nextVolumes(books, readVolumes),
         )
     }.stateIn(
@@ -72,6 +92,14 @@ class BibliothequeViewModel @Inject constructor(
 
     /** Re-sélectionner le type déjà actif le désélectionne (retour à « Tous les types »). */
     fun onKindSelected(kind: BookKind?) {
+        showSagas.value = false
         selectedKind.value = if (kind != null && selectedKind.value == kind) null else kind
+    }
+
+    /** « Sagas » est un choix de la même rangée que le type : il remplace le type, et inversement. */
+    fun onSagasSelected() {
+        selectedKind.value = null
+        selectedYear.value = null
+        showSagas.value = !showSagas.value
     }
 }

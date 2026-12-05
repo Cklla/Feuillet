@@ -63,4 +63,11 @@ data class RemoteSnapshot(
  * Écriture refusée définitivement par le serveur (contrainte violée, accès refusé) : la rejouer
  * donnerait la même réponse. À distinguer d'une panne réseau ou serveur, qui se réessaie.
  */
-class PermanentRemoteException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class PermanentRemoteException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Écriture refusée parce qu'elle désigne une ligne que le serveur n'a (plus) pas : le tome d'une saga
+ * supprimée depuis un autre appareil. Ce n'est pas une écriture perdue pour autant : le livre peut
+ * partir sans saga.
+ */
+class MissingReferenceException(message: String, cause: Throwable? = null) : PermanentRemoteException(message, cause)

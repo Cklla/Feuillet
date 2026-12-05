@@ -70,6 +70,12 @@ class FakeBookDao : BookDao {
         books.update { list -> list.map { if (it.sagaId == sagaId) it.copy(sagaId = null) else it } }
     }
 
+    override suspend fun detachBook(id: String) {
+        books.update { list -> list.map { if (it.id == id) it.copy(sagaId = null, sagaPosition = null) else it } }
+    }
+
+    override suspend fun countInSaga(sagaId: String): Int = books.value.count { it.sagaId == sagaId }
+
     override suspend fun clearAll() {
         books.update { emptyList() }
     }

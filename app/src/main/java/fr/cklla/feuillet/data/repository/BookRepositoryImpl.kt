@@ -20,6 +20,7 @@ import fr.cklla.feuillet.di.ApplicationScope
 import fr.cklla.feuillet.domain.model.AuthUser
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.model.MAX_TITLE_LENGTH
 import fr.cklla.feuillet.domain.model.MAX_VOLUME_COUNT
 import fr.cklla.feuillet.domain.model.MIN_VOLUME_COUNT
 import fr.cklla.feuillet.domain.model.MAX_RATING
@@ -29,6 +30,7 @@ import fr.cklla.feuillet.domain.model.takeWithinLimit
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.saga.findSagaByTitle
 import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.AuthRepository
 import fr.cklla.feuillet.domain.repository.BookRepository
@@ -133,6 +135,34 @@ class BookRepositoryImpl @Inject constructor(
         transactions.run {
             bookDao.insert(withId.toEntity())
             outboxDao.enqueueBookInsert(id)
+        }
+        outboxScheduler.requestFlush()
+        id
+    }.fold(
+        onSuccess = { Resource.Success(it) },
+        onFailure = { Resource.Error("Impossible d'ajouter ce livre à la bibliothèque.", it) },
+    )
+
+    // La saga est créée ou retrouvée sous le verrou d'écriture, dans la même transaction que le livre :
+    // deux tomes ajoutés coup sur coup ne créent pas deux sagas du même nom, et la file reçoit toujours
+    // l'insertion de la saga avant celle de son tome (le serveur refuse un tome d'une saga inconnue).
+    override suspend fun addBookInSaga(book: Book, sagaTitle: String): Resource<String> = runCatching {
+        require(book.title.isNotBlank()) { "Titre vide" }
+        require(book.kind == BookKind.ROMAN) { "Seul un roman appartient à une saga" }
+        val title = sagaTitle.trim().takeWithinLimit(MAX_TITLE_LENGTH)
+        require(title.isNotEmpty()) { "Titre de saga vide" }
+        val id = book.id.ifBlank { UUID.randomUUID().toString() }
+        writeMutex.withLock {
+            transactions.run {
+                val known = findSagaByTitle(sagaDao.getAllOnce().map { it.toDomain() }, title)
+                val sagaId = known?.id ?: UUID.randomUUID().toString().also { newId ->
+                    sagaDao.insert(Saga(id = newId, title = title).toEntity())
+                    outboxDao.enqueueSagaInsert(newId)
+                }
+                val withId = book.copy(id = id, sagaId = sagaId, finishedAt = resolveFinishedAt(previous = null, book))
+                bookDao.insert(withId.toEntity())
+                outboxDao.enqueueBookInsert(id)
+            }
         }
         outboxScheduler.requestFlush()
         id
@@ -262,9 +292,18 @@ class BookRepositoryImpl @Inject constructor(
         resolveFinishedAt(previous?.status?.let { name -> ReadStatus.entries.find { it.name == name } }, previous?.finishedAt, book.status)
 
     override suspend fun deleteBook(id: String): Resource<Unit> = runCatching {
-        transactions.run {
-            bookDao.deleteById(id)
-            outboxDao.enqueueBookDelete(id)
+        writeMutex.withLock {
+            transactions.run {
+                val sagaId = bookDao.getByIdOnce(id)?.sagaId
+                bookDao.deleteById(id)
+                outboxDao.enqueueBookDelete(id)
+                // La saga n'a ni note ni statut à elle : sans tome, elle ne sert plus à rien. Sa suppression
+                // part après celle du livre (le serveur détache de toute façon ses romans restants).
+                if (sagaId != null && bookDao.countInSaga(sagaId) == 0) {
+                    sagaDao.deleteById(sagaId)
+                    outboxDao.enqueueSagaDelete(sagaId)
+                }
+            }
         }
         outboxScheduler.requestFlush()
     }.fold(

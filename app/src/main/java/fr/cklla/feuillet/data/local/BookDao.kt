@@ -47,6 +47,14 @@ interface BookDao {
     @Query("UPDATE book SET sagaId = NULL WHERE sagaId = :sagaId")
     suspend fun detachFromSaga(sagaId: String)
 
+    /** Détache un livre de sa saga (rang compris) quand le serveur ne la connaît plus. */
+    @Query("UPDATE book SET sagaId = NULL, sagaPosition = NULL WHERE id = :id")
+    suspend fun detachBook(id: String)
+
+    /** Nombre de livres encore rattachés à une saga. */
+    @Query("SELECT COUNT(*) FROM book WHERE sagaId = :sagaId")
+    suspend fun countInSaga(sagaId: String): Int
+
     @Query("DELETE FROM book")
     suspend fun clearAll()
 }

@@ -3,6 +3,7 @@ package fr.cklla.feuillet.ui.bibliotheque
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.ReadStatus
+import fr.cklla.feuillet.domain.model.Saga
 import fr.cklla.feuillet.domain.util.TimeSource
 import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.testing.FakeBookRepository
@@ -20,6 +21,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -152,5 +155,86 @@ class BibliothequeViewModelTest {
 
         assertEquals(ReadStatus.LU, vm.uiState.value.visibleBooks.first { it.id == "2" }.status)
         assertEquals(emptyMap<String, Int>(), vm.uiState.value.nextVolumes)
+    }
+
+    // --- filtre Sagas ---
+
+    private val potter = Saga(id = "potter", title = "Harry Potter")
+    private val potter1 = Book(id = "p1", kind = BookKind.ROMAN, title = "À l'école des sorciers", status = ReadStatus.LU, sagaId = "potter", sagaPosition = 1, finishedAt = in2023)
+    private val potter2 = Book(id = "p2", kind = BookKind.ROMAN, title = "La Chambre des secrets", status = ReadStatus.A_LIRE, sagaId = "potter", sagaPosition = 2)
+
+    private fun withSaga() {
+        bookRepo.sagas.value = listOf(potter)
+        library.value = listOf(dune, punpun, potter1, potter2)
+    }
+
+    @Test
+    fun `le filtre Sagas montre une carte par saga et plus les livres`() = runTest(dispatcher) {
+        withSaga()
+        val vm = viewModel()
+
+        vm.onSagasSelected()
+
+        val state = vm.uiState.value
+        assertTrue(state.showSagas)
+        assertEquals(listOf("potter"), state.visibleSagas.map { it.saga.id })
+        assertEquals(1, state.visibleSagas.single().readCount)
+        assertEquals(2, state.visibleSagas.single().totalCount)
+        assertTrue(state.visibleBooks.isEmpty())
+    }
+
+    @Test
+    fun `sous Sagas le statut s'applique aux tomes et les compteurs comptent des sagas`() = runTest(dispatcher) {
+        withSaga()
+        val vm = viewModel()
+        vm.onSagasSelected()
+
+        assertEquals(1, vm.uiState.value.filterCounts[BibliothequeFilter.TOUS])
+        assertEquals(1, vm.uiState.value.filterCounts[BibliothequeFilter.A_LIRE])
+        assertEquals(0, vm.uiState.value.filterCounts[BibliothequeFilter.EN_COURS])
+
+        vm.onFilterSelected(BibliothequeFilter.EN_COURS)
+        assertTrue(vm.uiState.value.visibleSagas.isEmpty())
+        vm.onFilterSelected(BibliothequeFilter.LU)
+        assertEquals(1, vm.uiState.value.visibleSagas.size)
+        assertTrue(vm.uiState.value.availableYears.isEmpty())
+    }
+
+    @Test
+    fun `Sagas remplace le type, et choisir un type quitte Sagas`() = runTest(dispatcher) {
+        withSaga()
+        val vm = viewModel()
+        vm.onKindSelected(BookKind.MANGA)
+
+        vm.onSagasSelected()
+        assertTrue(vm.uiState.value.showSagas)
+        assertNull(vm.uiState.value.selectedKind)
+
+        vm.onKindSelected(BookKind.ROMAN)
+        assertFalse(vm.uiState.value.showSagas)
+        assertEquals(BookKind.ROMAN, vm.uiState.value.selectedKind)
+        assertTrue(vm.uiState.value.visibleSagas.isEmpty())
+    }
+
+    @Test
+    fun `re-choisir Sagas revient a la liste des livres`() = runTest(dispatcher) {
+        withSaga()
+        val vm = viewModel()
+
+        vm.onSagasSelected()
+        vm.onSagasSelected()
+
+        assertFalse(vm.uiState.value.showSagas)
+        assertEquals(4, vm.uiState.value.visibleBooks.size)
+    }
+
+    @Test
+    fun `les tomes d'une saga restent des livres sous Tous et sous Romans`() = runTest(dispatcher) {
+        withSaga()
+        val vm = viewModel()
+
+        assertEquals(listOf("1", "2", "p1", "p2"), vm.uiState.value.visibleBooks.map { it.id })
+        vm.onKindSelected(BookKind.ROMAN)
+        assertEquals(listOf("1", "p1", "p2"), vm.uiState.value.visibleBooks.map { it.id })
     }
 }

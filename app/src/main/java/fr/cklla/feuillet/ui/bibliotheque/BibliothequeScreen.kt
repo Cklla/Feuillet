@@ -34,6 +34,7 @@ import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.ui.components.BookCard
 import fr.cklla.feuillet.ui.components.EmptyState
 import fr.cklla.feuillet.ui.components.KindChipsRow
+import fr.cklla.feuillet.ui.components.SagaCard
 import fr.cklla.feuillet.ui.components.ScreenHeader
 import fr.cklla.feuillet.ui.components.YearChipsRow
 import fr.cklla.feuillet.ui.theme.AccentPurple
@@ -49,6 +50,7 @@ import fr.cklla.feuillet.ui.theme.TextTertiary
 fun BibliothequeScreen(
     modifier: Modifier = Modifier,
     onBookClick: (String) -> Unit = {},
+    onSagaClick: (String) -> Unit = {},
     viewModel: BibliothequeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,7 +59,9 @@ fun BibliothequeScreen(
         onFilterSelected = viewModel::onFilterSelected,
         onYearSelected = viewModel::onYearSelected,
         onKindSelected = viewModel::onKindSelected,
+        onSagasSelected = viewModel::onSagasSelected,
         onBookClick = onBookClick,
+        onSagaClick = onSagaClick,
         onReadNextVolume = viewModel::onReadNextVolume,
         modifier = modifier,
     )
@@ -69,7 +73,9 @@ private fun BibliothequeContent(
     onFilterSelected: (BibliothequeFilter) -> Unit,
     onYearSelected: (Int?) -> Unit,
     onKindSelected: (BookKind?) -> Unit,
+    onSagasSelected: () -> Unit,
     onBookClick: (String) -> Unit,
+    onSagaClick: (String) -> Unit,
     onReadNextVolume: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,12 +89,38 @@ private fun BibliothequeContent(
             counts = uiState.filterCounts,
             onFilterSelected = onFilterSelected,
         )
-        KindChipsRow(selectedKind = uiState.selectedKind, onKindSelected = onKindSelected)
+        KindChipsRow(
+            selectedKind = uiState.selectedKind,
+            onKindSelected = onKindSelected,
+            sagasSelected = uiState.showSagas,
+            onSagasSelected = onSagasSelected,
+        )
         if (uiState.selectedFilter.hasYears && uiState.availableYears.isNotEmpty()) {
             YearChipsRow(years = uiState.availableYears, selectedYear = uiState.selectedYear, onYearSelected = onYearSelected)
         }
         when {
             uiState.isLoading -> Box(Modifier.weight(1f))
+            uiState.showSagas && uiState.visibleSagas.isEmpty() -> EmptyState(
+                title = stringResource(R.string.empty_title),
+                message = stringResource(R.string.empty_message_sagas),
+                modifier = Modifier.weight(1f),
+            )
+            uiState.showSagas -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(items = uiState.visibleSagas, key = { it.saga.id }) { summary ->
+                    SagaCard(
+                        title = summary.saga.title,
+                        author = summary.author,
+                        coverUrl = summary.coverUrl,
+                        readCount = summary.readCount,
+                        totalCount = summary.totalCount,
+                        onClick = { onSagaClick(summary.saga.id) },
+                    )
+                }
+            }
             uiState.visibleBooks.isEmpty() -> EmptyState(
                 title = stringResource(R.string.empty_title),
                 message = stringResource(emptyMessageRes(uiState.selectedFilter)),
@@ -180,7 +212,9 @@ private fun BibliothequeContentPreview() {
             onFilterSelected = {},
             onYearSelected = {},
             onKindSelected = {},
+            onSagasSelected = {},
             onBookClick = {},
+            onSagaClick = {},
             onReadNextVolume = {},
         )
     }
