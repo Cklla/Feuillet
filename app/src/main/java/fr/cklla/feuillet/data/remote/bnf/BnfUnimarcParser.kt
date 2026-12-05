@@ -6,6 +6,7 @@ import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
 import java.io.InputStream
+import java.io.StringReader
 import javax.xml.parsers.SAXParserFactory
 
 /** La réponse n'est pas du XML de la BnF exploitable (corps tronqué, page d'erreur HTML…). */
@@ -74,6 +75,11 @@ object BnfUnimarcParser {
         private var subfieldCode: String? = null
         private val text = StringBuilder()
         private var inTotal = false
+
+        // Le moteur d'Android (Expat) ignore les réglages Xerces ci-dessus : quoi que déclare la
+        // réponse, aucune entité externe n'est résolue, elle est lue comme vide.
+        override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
+            InputSource(StringReader(""))
 
         override fun startElement(uri: String?, localName: String, qName: String?, attributes: Attributes) {
             when {
