@@ -353,6 +353,34 @@ class BookSyncerTest {
     }
 
     @Test
+    fun `un tome dont la saga a disparu du serveur part sans saga au lieu d'etre abandonne`() = runTest {
+        sagaDao.insert(potter.toEntity())
+        storeLocally(dune.copy(sagaId = "potter", sagaPosition = 1))
+        outbox.enqueueBookInsert("dune")
+
+        assertEquals(FlushResult.DONE, syncer.flush())
+
+        assertEquals(listOf("dune"), remote.books.value.map { it.id })
+        assertNull(remote.books.value.single().sagaId)
+        assertNull(bookDao.getByIdOnce("dune")?.sagaId)
+        assertNull(bookDao.getByIdOnce("dune")?.sagaPosition)
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `un tome dont la saga existe garde son rattachement`() = runTest {
+        sagaDao.insert(potter.toEntity())
+        storeLocally(dune.copy(sagaId = "potter", sagaPosition = 1))
+        outbox.enqueueSagaInsert("potter")
+        outbox.enqueueBookInsert("dune")
+
+        assertEquals(FlushResult.DONE, syncer.flush())
+
+        assertEquals("potter", remote.books.value.single().sagaId)
+        assertEquals("potter", bookDao.getByIdOnce("dune")?.sagaId)
+    }
+
+    @Test
     fun `une lecture qui echoue ne modifie rien`() = runTest {
         storeLocally(dune)
         remote.offline = true

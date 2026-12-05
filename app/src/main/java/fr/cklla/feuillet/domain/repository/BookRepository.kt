@@ -30,6 +30,14 @@ interface BookRepository {
     /** Ajoute un livre. Retourne l'id (UUID) généré en cas de succès. */
     suspend fun addBook(book: Book): Resource<String>
 
+    /**
+     * Ajoute un roman à la saga intitulée [sagaTitle] (rang : `book.sagaPosition`). La saga est cherchée
+     * parmi celles de la bibliothèque par son titre (accents, casse et article ignorés) et créée si elle
+     * n'existe pas, le tout dans une seule écriture : la saga part toujours au serveur avant son tome.
+     * Refusé pour un manga. Retourne l'id du livre.
+     */
+    suspend fun addBookInSaga(book: Book, sagaTitle: String): Resource<String>
+
     /** Met à jour un livre existant ; la date de fin suit les changements de statut. */
     suspend fun updateBook(book: Book): Resource<Unit>
 
@@ -71,7 +79,10 @@ interface BookRepository {
      */
     suspend fun updateSynopsis(id: String, synopsis: String?, source: SynopsisSource, fetchedAt: Long): Resource<Unit>
 
-    /** Retire un livre de la bibliothèque (ses tomes lus partent avec lui). */
+    /**
+     * Retire un livre de la bibliothèque (ses tomes lus partent avec lui). Si c'était le dernier tome de
+     * sa saga, la saga, qui n'a rien de propre à conserver, est supprimée avec lui.
+     */
     suspend fun deleteBook(id: String): Resource<Unit>
 
     /** Ajoute une saga. Retourne son id (UUID) en cas de succès. */

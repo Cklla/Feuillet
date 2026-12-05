@@ -1,5 +1,6 @@
 package fr.cklla.feuillet.data.remote.supabase
 
+import fr.cklla.feuillet.data.remote.MissingReferenceException
 import fr.cklla.feuillet.data.remote.PermanentRemoteException
 import fr.cklla.feuillet.data.remote.RemoteBookDataSource
 import fr.cklla.feuillet.data.remote.RemoteSnapshot
@@ -165,6 +166,9 @@ class SupabaseBookDataSource @Inject constructor(
         try {
             block()
         } catch (e: PostgrestRestException) {
+            if (isMissingReference(e.code)) {
+                throw MissingReferenceException("Référence absente (${e.statusCode}, ${e.code})", e)
+            }
             if (isPermanentFailure(e.code)) {
                 throw PermanentRemoteException("Écriture refusée (${e.statusCode}, ${e.code})", e)
             }

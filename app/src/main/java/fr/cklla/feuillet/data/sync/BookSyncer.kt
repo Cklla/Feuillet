@@ -7,6 +7,7 @@ import fr.cklla.feuillet.data.local.TransactionRunner
 import fr.cklla.feuillet.data.local.VolumeDao
 import fr.cklla.feuillet.data.local.entity.PendingOperationEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
+import fr.cklla.feuillet.data.remote.MissingReferenceException
 import fr.cklla.feuillet.data.remote.PermanentRemoteException
 import fr.cklla.feuillet.data.remote.RemoteBookDataSource
 import fr.cklla.feuillet.data.remote.RemoteSnapshot
@@ -191,7 +192,16 @@ class BookSyncer @Inject constructor(
     private enum class SendOutcome { SENT, REJECTED, FAILED }
 
     private suspend fun send(operation: PendingOperationEntity): SendOutcome = try {
-        execute(operation)
+        try {
+            execute(operation)
+        } catch (e: MissingReferenceException) {
+            // La saga du livre n'existe plus côté serveur (supprimée depuis un autre appareil) : abandonner
+            // l'écriture ferait ensuite disparaître le livre d'ici. Il part sans saga, une seule fois.
+            if (!isBookWrite(operation)) throw e
+            SyncLog.warn("Saga absente du serveur, livre envoyé sans saga (${operation.targetId})", e)
+            transactions.run { bookDao.detachBook(operation.targetId) }
+            execute(operation)
+        }
         SendOutcome.SENT
     } catch (e: CancellationException) {
         throw e
@@ -202,6 +212,10 @@ class BookSyncer @Inject constructor(
         SyncLog.warn("Envoi impossible pour l'instant (${operation.kind}, ${operation.targetId})", e)
         SendOutcome.FAILED
     }
+
+    private fun isBookWrite(operation: PendingOperationEntity): Boolean =
+        operation.operationKind == PendingOperationKind.INSERT_BOOK ||
+            operation.operationKind == PendingOperationKind.UPDATE_BOOK
 
     // L'état envoyé est relu maintenant, pas celui du moment de l'écriture : toujours le plus récent.
     // Une ligne disparue depuis n'a rien à envoyer (sa suppression est en file).

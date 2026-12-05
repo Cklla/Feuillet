@@ -1,6 +1,7 @@
 package fr.cklla.feuillet.data.repository
 
 import android.content.Context
+import fr.cklla.feuillet.data.remote.MissingReferenceException
 import fr.cklla.feuillet.data.remote.PermanentRemoteException
 import fr.cklla.feuillet.data.remote.RemoteBookDataSource
 import fr.cklla.feuillet.data.remote.RemoteSnapshot
@@ -111,7 +112,7 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
     override suspend fun insertBook(book: Book) {
         checkWritable()
         if (book.sagaId != null && sagas.value.none { it.id == book.sagaId }) {
-            throw PermanentRemoteException("Clé étrangère : la saga ${book.sagaId} n'existe pas sur le serveur")
+            throw MissingReferenceException("Clé étrangère : la saga ${book.sagaId} n'existe pas sur le serveur")
         }
         insertedBooks += book
         writeLog += "insert:${book.id}"

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,6 +51,7 @@ import fr.cklla.feuillet.ui.theme.color
 @Composable
 fun FicheLivreScreen(
     onBack: () -> Unit,
+    onSagaClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FicheLivreViewModel = hiltViewModel(),
 ) {
@@ -76,13 +79,13 @@ fun FicheLivreScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         )
         val book = state.book ?: return@Column
-        FicheContent(book = book, state = state, viewModel = viewModel)
+        FicheContent(book = book, state = state, viewModel = viewModel, onSagaClick = onSagaClick)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheLivreViewModel) {
+private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheLivreViewModel, onSagaClick: (String) -> Unit) {
     var showYearDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
     var showVolumeCountDialog by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +113,10 @@ private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheL
                         else stringResource(R.string.apercu_saga_unnumbered, saga.title),
                         style = FeuilletTextStyles.linkLabel,
                         color = AccentPurpleLight,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClick = { onSagaClick(saga.id) })
+                            .wrapContentHeight(Alignment.CenterVertically),
                     )
                 }
             }

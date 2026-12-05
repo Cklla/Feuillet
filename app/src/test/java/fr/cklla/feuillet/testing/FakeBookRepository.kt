@@ -37,6 +37,7 @@ class FakeBookRepository(
     override fun observeSagaById(id: String): Flow<Saga?> = sagas.map { list -> list.find { it.id == id } }
 
     override suspend fun addBook(book: Book): Resource<String> = error("inutilisé")
+    override suspend fun addBookInSaga(book: Book, sagaTitle: String): Resource<String> = error("inutilisé")
     override suspend fun updateBook(book: Book): Resource<Unit> = error("les écrans passent par les écritures ciblées")
 
     override suspend fun setStatus(id: String, status: ReadStatus): Resource<Unit> =

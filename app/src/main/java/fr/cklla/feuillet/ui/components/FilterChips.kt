@@ -86,6 +86,8 @@ fun SecondaryChip(label: String, selected: Boolean, onClick: () -> Unit) {
 fun KindChipsRow(
     selectedKind: BookKind?,
     onKindSelected: (BookKind?) -> Unit,
+    sagasSelected: Boolean,
+    onSagasSelected: () -> Unit,
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -94,7 +96,7 @@ fun KindChipsRow(
         item {
             SecondaryChip(
                 label = stringResource(R.string.filter_type_tous),
-                selected = selectedKind == null,
+                selected = selectedKind == null && !sagasSelected,
                 onClick = { onKindSelected(null) },
             )
         }
@@ -103,6 +105,13 @@ fun KindChipsRow(
                 label = stringResource(kind.filterLabelRes()),
                 selected = kind == selectedKind,
                 onClick = { onKindSelected(kind) },
+            )
+        }
+        item {
+            SecondaryChip(
+                label = stringResource(R.string.filter_kind_sagas),
+                selected = sagasSelected,
+                onClick = onSagasSelected,
             )
         }
     }

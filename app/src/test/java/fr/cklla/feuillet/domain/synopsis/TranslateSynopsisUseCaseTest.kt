@@ -41,6 +41,7 @@ class TranslateSynopsisUseCaseTest {
         override fun observeSagas(): Flow<List<Saga>> = error("inutilisé")
         override fun observeSagaById(id: String): Flow<Saga?> = error("inutilisé")
         override suspend fun addBook(book: Book): Resource<String> = error("inutilisé")
+        override suspend fun addBookInSaga(book: Book, sagaTitle: String): Resource<String> = error("inutilisé")
         override suspend fun deleteBook(id: String): Resource<Unit> = error("inutilisé")
         override suspend fun addSaga(saga: Saga): Resource<String> = error("inutilisé")
         override suspend fun updateSaga(saga: Saga): Resource<Unit> = error("inutilisé")

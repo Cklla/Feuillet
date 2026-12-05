@@ -18,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,6 +115,18 @@ fun ApercuScreen(
             Text(text = stringResource(R.string.result_add_failed), style = FeuilletTextStyles.cardSubtitle, color = ErrorCoral)
         }
         AddButton(item = item, onAdd = { viewModel.add(result.key) }, modifier = Modifier.fillMaxWidth())
+        if (item.otherSagaTomes > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.apercu_add_other_tomes, item.otherSagaTomes, item.otherSagaTomes),
+                style = FeuilletTextStyles.linkLabel,
+                color = AccentPurpleLight,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = { viewModel.addOtherSagaTomes(result.key) })
+                    .padding(vertical = 12.dp),
+            )
+        }
     }
 }
 

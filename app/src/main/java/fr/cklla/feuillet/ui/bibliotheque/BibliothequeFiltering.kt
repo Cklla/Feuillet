@@ -2,6 +2,9 @@ package fr.cklla.feuillet.ui.bibliotheque
 
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.model.ReadStatus
+import fr.cklla.feuillet.domain.saga.SagaSummary
+import fr.cklla.feuillet.domain.saga.hasTomeWith
 import fr.cklla.feuillet.domain.util.yearOf
 import java.time.ZoneId
 
@@ -39,3 +42,18 @@ fun filterBooks(
 
 fun countByFilter(books: List<Book>): Map<BibliothequeFilter, Int> =
     BibliothequeFilter.entries.associateWith { filter -> books.count { filter.matches(it.status) } }
+
+/** Sous le filtre « Sagas », une saga répond à un statut si au moins un de ses tomes l'a ([BibliothequeFilter.TOUS] : toutes). */
+fun filterSagas(sagas: List<SagaSummary>, filter: BibliothequeFilter): List<SagaSummary> =
+    sagas.filter { saga -> filter.matches(saga) }
+
+fun countSagasByFilter(sagas: List<SagaSummary>): Map<BibliothequeFilter, Int> =
+    BibliothequeFilter.entries.associateWith { filter -> sagas.count { filter.matches(it) } }
+
+private fun BibliothequeFilter.matches(saga: SagaSummary): Boolean = when (this) {
+    BibliothequeFilter.TOUS -> true
+    BibliothequeFilter.A_LIRE -> saga.hasTomeWith(ReadStatus.A_LIRE)
+    BibliothequeFilter.EN_COURS -> saga.hasTomeWith(ReadStatus.EN_COURS)
+    BibliothequeFilter.LU -> saga.hasTomeWith(ReadStatus.LU)
+    BibliothequeFilter.ABANDONNE -> saga.hasTomeWith(ReadStatus.ABANDONNE)
+}

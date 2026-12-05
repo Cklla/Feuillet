@@ -56,6 +56,8 @@ class RechercheViewModelTest {
     private class FakeBooks : BookRepository {
         val library = MutableStateFlow<List<Book>>(emptyList())
         val added = mutableListOf<Book>()
+        /** Livres ajoutés par [addBookInSaga], avec le titre de saga demandé. */
+        val addedInSaga = mutableListOf<Pair<Book, String>>()
         var fail = false
         var gate: CompletableDeferred<Unit>? = null
         override fun observeBooks(): Flow<List<Book>> = library
@@ -65,6 +67,13 @@ class RechercheViewModelTest {
             if (fail) return Resource.Error("échec")
             library.value = library.value + book.copy(id = "id${added.size}")
             return Resource.Success("id${added.size}")
+        }
+        override suspend fun addBookInSaga(book: Book, sagaTitle: String): Resource<String> {
+            gate?.await()
+            addedInSaga += book to sagaTitle
+            if (fail) return Resource.Error("échec")
+            library.value = library.value + book.copy(id = "saga${addedInSaga.size}")
+            return Resource.Success("saga${addedInSaga.size}")
         }
         override fun observeBookById(id: String): Flow<Book?> = library.map { l -> l.find { it.id == id } }
         override fun observeSagas(): Flow<List<Saga>> = MutableStateFlow(emptyList())
@@ -170,6 +179,97 @@ class RechercheViewModelTest {
         assertEquals("Shining", books.added.single().title)
         assertTrue(vm.uiState.value.items.single().added)
         assertFalse(vm.uiState.value.items.single().adding)
+    }
+
+    private fun tomeDeSaga(key: String, position: Int, saga: String = "Harry Potter") =
+        roman(key, "Tome $position").copy(sagaTitle = saga, sagaPosition = position, authors = listOf("J. K. Rowling"))
+
+    @Test
+    fun `un roman de saga est ajoute par sa saga, avec son rang`() = runTest(dispatcher) {
+        val search = FakeSearch().apply { answer = { SearchOutcome(listOf(tomeDeSaga("a", 3))) } }
+        val books = FakeBooks()
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        vm.add("a"); runCurrent()
+
+        assertTrue(books.added.isEmpty())
+        val (book, saga) = books.addedInSaga.single()
+        assertEquals("Harry Potter", saga)
+        assertEquals(3, book.sagaPosition)
+        assertTrue(vm.uiState.value.items.single().added)
+    }
+
+    @Test
+    fun `un manga et un roman sans saga s'ajoutent seuls`() = runTest(dispatcher) {
+        val manga = SearchResult(key = "m", kind = BookKind.MANGA, title = "Bonne nuit Punpun", sagaTitle = "Punpun", sagaPosition = 1)
+        val search = FakeSearch().apply { answer = { SearchOutcome(listOf(manga, roman("r"))) } }
+        val books = FakeBooks()
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Punpun"); vm.onSearchSubmit(); runCurrent()
+
+        vm.add("m"); vm.add("r"); runCurrent()
+
+        assertEquals(2, books.added.size)
+        assertTrue(books.addedInSaga.isEmpty())
+    }
+
+    @Test
+    fun `l'apercu compte les autres tomes de la saga pas encore ajoutes`() = runTest(dispatcher) {
+        val results = listOf(tomeDeSaga("a", 1), tomeDeSaga("b", 2), tomeDeSaga("c", 3, "Autre saga"), roman("d"))
+        val search = FakeSearch().apply { answer = { SearchOutcome(results) } }
+        val vm = viewModel(search)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        assertEquals(listOf(1, 1, 0, 0), vm.uiState.value.items.map { it.otherSagaTomes })
+    }
+
+    @Test
+    fun `ajouter les autres tomes ne rajoute pas celui qu'on regarde ni ceux deja presents`() = runTest(dispatcher) {
+        val results = listOf(tomeDeSaga("a", 1), tomeDeSaga("b", 2), tomeDeSaga("c", 3), tomeDeSaga("d", 4))
+        val search = FakeSearch().apply { answer = { SearchOutcome(results) } }
+        val books = FakeBooks().apply {
+            library.value = listOf(Book(kind = BookKind.ROMAN, title = "Tome 4", authors = listOf("J. K. Rowling"), status = fr.cklla.feuillet.domain.model.ReadStatus.LU))
+        }
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        vm.addOtherSagaTomes("a"); runCurrent()
+
+        assertEquals(listOf("Tome 2", "Tome 3"), books.addedInSaga.map { it.first.title })
+        assertTrue(books.addedInSaga.all { it.second == "Harry Potter" })
+        assertEquals(listOf(false, true, true, true), vm.uiState.value.items.map { it.added })
+        assertTrue(vm.uiState.value.items.none { it.adding })
+    }
+
+    @Test
+    fun `un echec pendant l'ajout des autres tomes est signale et arrete la suite`() = runTest(dispatcher) {
+        val results = listOf(tomeDeSaga("a", 1), tomeDeSaga("b", 2), tomeDeSaga("c", 3))
+        val search = FakeSearch().apply { answer = { SearchOutcome(results) } }
+        val books = FakeBooks().apply { fail = true }
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        vm.addOtherSagaTomes("a"); runCurrent()
+
+        assertEquals(1, books.addedInSaga.size)
+        assertTrue(vm.uiState.value.addFailed)
+        assertTrue(vm.uiState.value.items.none { it.adding })
+    }
+
+    @Test
+    fun `un second appui pendant l'ajout des autres tomes n'en ajoute pas deux fois`() = runTest(dispatcher) {
+        val results = listOf(tomeDeSaga("a", 1), tomeDeSaga("b", 2))
+        val search = FakeSearch().apply { answer = { SearchOutcome(results) } }
+        val books = FakeBooks().apply { gate = CompletableDeferred() }
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        vm.addOtherSagaTomes("a"); runCurrent()
+        vm.addOtherSagaTomes("a"); runCurrent()
+        books.gate!!.complete(Unit); runCurrent()
+
+        assertEquals(1, books.addedInSaga.size)
     }
 
     @Test

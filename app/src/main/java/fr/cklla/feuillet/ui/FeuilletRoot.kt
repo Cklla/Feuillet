@@ -22,6 +22,7 @@ import fr.cklla.feuillet.ui.bibliotheque.BibliothequeScreen
 import fr.cklla.feuillet.ui.components.BottomNavBar
 import fr.cklla.feuillet.ui.compte.CompteScreen
 import fr.cklla.feuillet.ui.fiche.FicheLivreScreen
+import fr.cklla.feuillet.ui.saga.SagaScreen
 import fr.cklla.feuillet.ui.login.AuthGateViewModel
 import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
@@ -82,13 +83,28 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(FeuilletDestinations.BIBLIOTHEQUE) {
-                BibliothequeScreen(onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) })
+                BibliothequeScreen(
+                    onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) },
+                    onSagaClick = { id -> navController.navigate(FeuilletDestinations.saga(id)) },
+                )
             }
             composable(
                 route = FeuilletDestinations.LIVRE,
                 arguments = listOf(navArgument(FeuilletDestinations.LIVRE_ARG_ID) { type = NavType.StringType }),
             ) {
-                FicheLivreScreen(onBack = { navController.popBackStack() })
+                FicheLivreScreen(
+                    onBack = { navController.popBackStack() },
+                    onSagaClick = { id -> navController.navigate(FeuilletDestinations.saga(id)) },
+                )
+            }
+            composable(
+                route = FeuilletDestinations.SAGA,
+                arguments = listOf(navArgument(FeuilletDestinations.SAGA_ARG_ID) { type = NavType.StringType }),
+            ) {
+                SagaScreen(
+                    onBack = { navController.popBackStack() },
+                    onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) },
+                )
             }
             composable(FeuilletDestinations.RECHERCHE) {
                 val viewModel: RechercheViewModel = hiltViewModel()
