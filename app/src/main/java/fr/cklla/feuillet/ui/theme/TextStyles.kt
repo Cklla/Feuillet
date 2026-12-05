@@ -3,6 +3,9 @@ package fr.cklla.feuillet.ui.theme
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 /**
@@ -133,6 +136,19 @@ object FeuilletTextStyles {
         fontFamily = InterFamily,
         fontSize = 13.5.sp,
         lineHeight = 20.sp,
+    )
+
+    /**
+     * Résumé d'un livre : texte long, donc justifié, avec coupure des mots en fin de ligne et découpe
+     * de ligne « paragraphe » (qui évite les grands blancs d'une justification naïve).
+     */
+    val synopsisText = TextStyle(
+        fontFamily = InterFamily,
+        fontSize = 14.sp,
+        lineHeight = 23.sp,
+        textAlign = TextAlign.Justify,
+        hyphens = Hyphens.Auto,
+        lineBreak = LineBreak.Paragraph,
     )
 
     // --- Statistiques ---

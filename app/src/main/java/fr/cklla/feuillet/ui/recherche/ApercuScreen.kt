@@ -28,6 +28,7 @@ import fr.cklla.feuillet.R
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.ui.components.BookCoverPlaceholder
 import fr.cklla.feuillet.ui.labelRes
+import fr.cklla.feuillet.ui.synopsis.SynopsisText
 import fr.cklla.feuillet.ui.theme.AccentPurpleLight
 import fr.cklla.feuillet.ui.theme.BackgroundDark
 import fr.cklla.feuillet.ui.theme.ErrorCoral
@@ -102,7 +103,7 @@ fun ApercuScreen(
 
         Text(text = stringResource(R.string.apercu_synopsis_label), style = FeuilletTextStyles.sectionLabel, color = AccentPurpleLight)
         if (result.synopsis != null) {
-            Text(text = result.synopsis, style = FeuilletTextStyles.notesText, color = TextSecondary)
+            SynopsisText(text = result.synopsis, fromEditor = result.synopsisFetchedAt != null)
             result.synopsisFetchedAt?.let { fetched ->
                 Text(text = stringResource(R.string.apercu_synopsis_source, formatDate(fetched)), style = FeuilletTextStyles.cardSubtitle, color = TextMuted)
             }

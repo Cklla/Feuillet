@@ -61,7 +61,7 @@ fun SynopsisSection(
         if (state.expanded) {
             when (val content = synopsisContent(book, state)) {
                 is SynopsisContent.Stored -> {
-                    Text(text = content.text, style = FeuilletTextStyles.notesText, color = TextSecondary)
+                    SynopsisText(text = content.text, fromEditor = content.editorFetchedAt != null)
                     if (content.translated) Mention(R.string.synopsis_translated)
                     content.editorFetchedAt?.let { fetched ->
                         Text(
@@ -72,7 +72,7 @@ fun SynopsisSection(
                     }
                 }
                 is SynopsisContent.Transient -> {
-                    Text(text = content.text, style = FeuilletTextStyles.notesText, color = TextSecondary)
+                    SynopsisText(text = content.text, fromEditor = false)
                     if (content.translated) Mention(R.string.synopsis_translated)
                 }
                 SynopsisContent.Loading -> Text(text = stringResource(R.string.synopsis_loading), style = FeuilletTextStyles.notesText, color = TextMuted)
