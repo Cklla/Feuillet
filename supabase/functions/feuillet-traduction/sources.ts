@@ -38,6 +38,9 @@ async function fromMangaBaka(id: number, readers: SourceReaders): Promise<Source
     readers.fetchImpl,
   ));
   const series = object(body.data);
+  // Une série fusionnée renvoie vers une autre : sa description n'est pas fiable, et « pas de synopsis »
+  // serait enregistré pour toujours. C'est une erreur amont, le client réessaiera plus tard.
+  if (series.merged_with !== null && series.merged_with !== undefined) throw new UpstreamError("série fusionnée");
   return { text: cleaned(series.description), language: null };
 }
 

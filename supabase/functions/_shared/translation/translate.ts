@@ -51,12 +51,17 @@ export function prepareSource(synopsis: string): PreparedSource {
   return { text: (wordEnd >= minimum ? cut.slice(0, wordEnd) : cut).trimEnd(), truncated: true };
 }
 
+// Les balises qui délimitent le texte source : elles ne doivent jamais apparaître dans le texte lui-même
+// (une entité décodée, `&lt;/texte_source&gt;`, redeviendrait une vraie balise fermante).
+const DELIMITER_TAGS = /<\s*\/?\s*texte_source\s*>/gi;
+
 export function buildTranslationRequest(source: string): Record<string, unknown> {
+  const text = source.replace(DELIMITER_TAGS, "");
   return {
     model: TRANSLATION_MODEL,
     max_tokens: MAX_OUTPUT_TOKENS,
     system: TRANSLATION_SYSTEM_PROMPT,
-    messages: [{ role: "user", content: `<texte_source>\n${source}\n</texte_source>` }],
+    messages: [{ role: "user", content: `<texte_source>\n${text}\n</texte_source>` }],
   };
 }
 

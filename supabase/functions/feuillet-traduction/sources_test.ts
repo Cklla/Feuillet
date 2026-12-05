@@ -73,3 +73,13 @@ Deno.test("Google Books : clé absente = erreur sans appel réseau", async () =>
   await assertRejects(() => readSynopsis({ source: "GOOGLE_BOOKS", id: "x" }, { fetchImpl: impl, googleBooksKey: () => undefined }), UpstreamError);
   assertEquals(seen.length, 0);
 });
+
+Deno.test("MangaBaka : une série fusionnée est une erreur amont, jamais « pas de synopsis »", async () => {
+  for (const mergedWith of [8312, "8312", 0]) {
+    const { impl } = fetchReturning({ status: 200, data: { id: 1, description: null, merged_with: mergedWith } });
+    await assertRejects(() => readSynopsis({ source: "MANGABAKA", id: 1 }, { fetchImpl: impl }), UpstreamError);
+  }
+  // `merged_with: null` est l'état normal d'une série qui n'a pas été fusionnée.
+  const { impl } = fetchReturning({ status: 200, data: { id: 1, description: "Un texte.", merged_with: null } });
+  assertEquals(await readSynopsis({ source: "MANGABAKA", id: 1 }, { fetchImpl: impl }), { text: "Un texte.", language: null });
+});
