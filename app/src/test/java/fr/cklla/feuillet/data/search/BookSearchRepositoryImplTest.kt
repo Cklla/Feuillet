@@ -16,6 +16,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -159,6 +160,43 @@ class BookSearchRepositoryImplTest {
         assertEquals("https://books.google.com/c?id=g3", enriched.coverUrl)
         assertEquals("g3", enriched.googleBooksId)
         assertEquals(listOf("isbn:9782253035596"), google.calls)
+    }
+
+    @Test
+    fun `par ISBN, la premiere fiche qui a une couverture est retenue`() = runTest {
+        val google = FakeGoogle { listOf(hit("sans", "Shining", "9782253035596", cover = null), hit("avec", "Shining", "9782253035596")) }
+        val roman = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Shining", isbn13 = "9782253035596")
+        val enriched = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).withCover(roman)
+        assertEquals("https://books.google.com/c?id=avec", enriched.coverUrl)
+        assertEquals("avec", enriched.googleBooksId)
+        assertEquals(listOf("isbn:9782253035596"), google.calls)
+    }
+
+    @Test
+    fun `sans couverture pour cet ISBN, le meme livre d'une autre edition en fournit une`() = runTest {
+        val google = FakeGoogle { q ->
+            if (q.startsWith("978")) listOf(hit("isbn", "Les terres closes", q, cover = null))
+            else listOf(hit("autre-livre", "Les cités divines"), hit("autre-edition", "Les terres closes"))
+        }
+        val roman = SearchResult(
+            key = "bnf:x", kind = BookKind.ROMAN, title = "Les terres closes",
+            authors = listOf("Auteur"), isbn13 = "9782226470614",
+        )
+        val enriched = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).withCover(roman)
+        assertEquals("https://books.google.com/c?id=autre-edition", enriched.coverUrl)
+        assertEquals("autre-edition", enriched.googleBooksId)
+        assertEquals(listOf("isbn:9782226470614", "q:Les terres closes Auteur"), google.calls)
+    }
+
+    @Test
+    fun `une autre edition d'un auteur different n'est pas acceptee`() = runTest {
+        val google = FakeGoogle { q ->
+            if (q.startsWith("978")) emptyList()
+            else listOf(GoogleBookHit("homonyme", "Les terres closes", listOf("Quelqu'un Dautre"), null, 2001, null, "https://books.google.com/c?id=homonyme"))
+        }
+        val roman = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Les terres closes", authors = listOf("Robert Jackson Bennett"), isbn13 = "9782226470614")
+        val enriched = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).withCover(roman)
+        assertNull(enriched.coverUrl)
     }
 
     @Test

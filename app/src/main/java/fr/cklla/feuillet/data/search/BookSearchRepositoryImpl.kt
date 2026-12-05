@@ -69,17 +69,33 @@ class BookSearchRepositoryImpl(
 
     override suspend fun withCover(result: SearchResult): SearchResult {
         if (result.kind != BookKind.ROMAN || result.coverUrl != null) return result
-        val hit = attempt {
-            val isbn = result.isbn13
-            if (isbn != null) {
-                googleBooks.byIsbn(isbn).firstOrNull()
-            } else {
-                // Sans ISBN, seul un livre de même titre est accepté : une couverture d'un autre livre serait pire que le gabarit.
-                val text = listOfNotNull(result.title, result.authors.firstOrNull()).joinToString(" ")
-                googleBooks.search(text).firstOrNull { normalizeTitle(it.title) == normalizeTitle(result.title) }
-            }
-        } ?: return result
-        return result.copy(coverUrl = hit.coverUrl ?: result.coverUrl, googleBooksId = hit.id)
+        val isbn = result.isbn13
+        val query = listOfNotNull(result.title, result.authors.firstOrNull()).joinToString(" ")
+
+        // Par ISBN : plusieurs fiches peuvent porter le même ISBN, et seules certaines ont une couverture.
+        val byIsbn = if (isbn != null) attempt { googleBooks.byIsbn(isbn) } ?: return result else emptyList()
+        // Sans ISBN, seul un livre de même titre est accepté : une couverture d'un autre livre serait pire que le gabarit.
+        val titled = if (isbn == null) attempt { googleBooks.search(query) }.orEmpty().filter { sameTitle(result, it) } else emptyList()
+        var chosen = (byIsbn + titled).firstOrNull { it.coverUrl != null }
+
+        // Aucune fiche de cet ISBN n'a de couverture (fréquent pour les éditions récentes) : le même livre
+        // d'une autre édition (même titre, même auteur) en a souvent une.
+        if (chosen == null && isbn != null) {
+            chosen = attempt { googleBooks.search(query) }.orEmpty()
+                .firstOrNull { it.coverUrl != null && sameTitle(result, it) && sharesAuthor(result.authors, it.authors) }
+        }
+
+        val id = (chosen ?: byIsbn.firstOrNull() ?: titled.firstOrNull())?.id ?: result.googleBooksId
+        return result.copy(coverUrl = chosen?.coverUrl ?: result.coverUrl, googleBooksId = id)
+    }
+
+    private fun sameTitle(result: SearchResult, hit: GoogleBookHit) = normalizeTitle(hit.title) == normalizeTitle(result.title)
+
+    /** Vrai si les deux listes d'auteurs ont un mot (de trois lettres ou plus) en commun, ou si l'une d'elles est vide. */
+    private fun sharesAuthor(a: List<String>, b: List<String>): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return true
+        fun words(names: List<String>) = names.flatMap { normalizeTitle(it).split(" ") }.filter { it.length >= 3 }.toSet()
+        return words(a).intersect(words(b)).isNotEmpty()
     }
 
     private fun toRoman(hit: GoogleBookHit) = SearchResult(
