@@ -168,4 +168,63 @@
     <string name="login_google_button">Continuer avec Google</string>
     <string name="login_cancelled">Connexion annulée.</string>
     <string name="login_failed">Impossible de se connecter avec Google.\n(%1$s)</string>
+
+    <!-- Récap annuel -->
+    <string name="compte_recap_kicker">bilan de l\'année</string>
+    <string name="compte_recap_title">Récap %1$d</string>
+    <plurals name="compte_recap_subtitle">
+        <item quantity="one">%1$d livre lu</item>
+        <item quantity="other">%1$d livres lus</item>
+    </plurals>
+    <string name="recap_back">Retour au compte</string>
+    <string name="recap_kicker">bilan de l\'année</string>
+    <string name="recap_title">Récap %1$d</string>
+    <string name="recap_total_label">livres lus</string>
+    <string name="recap_books_back">Retour au récap</string>
+    <string name="recap_books_title_all">Lus en %1$d</string>
+    <string name="recap_books_title_roman">Romans lus en %1$d</string>
+    <string name="recap_books_title_manga">Manga lus en %1$d</string>
+    <string name="recap_books_empty">Aucun livre à afficher.</string>
+    <string name="recap_story_button">Voir mon récap en images</string>
+
+    <!-- Récap en images -->
+    <string name="recap_story_close">Fermer le récap en images</string>
+    <string name="recap_story_progress">Slide %1$d sur %2$d</string>
+    <string name="recap_story_empty">Aucun livre lu en %1$d pour le moment.</string>
+    <plurals name="recap_story_total_title">
+        <item quantity="one">livre lu en %1$d</item>
+        <item quantity="other">livres lus en %1$d</item>
+    </plurals>
+    <string name="recap_story_total_kicker">ton année en un coup d\'œil</string>
+    <string name="recap_story_favorites_kicker">tes coups de cœur</string>
+    <string name="recap_story_kind_title_roman">Tes romans</string>
+    <string name="recap_story_kind_title_manga">Tes manga</string>
+    <plurals name="recap_story_kind_count_roman">
+        <item quantity="one">%1$d roman lu en %2$d</item>
+        <item quantity="other">%1$d romans lus en %2$d</item>
+    </plurals>
+    <plurals name="recap_story_kind_count_manga">
+        <item quantity="one">%1$d manga lu en %2$d</item>
+        <item quantity="other">%1$d manga lus en %2$d</item>
+    </plurals>
+    <string name="recap_story_rating_content_description">Note : %1$d sur 5</string>
+    <string name="recap_story_facts_title">Les faits de l\'année</string>
+    <string name="recap_story_fact_first">Premier de l\'année</string>
+    <string name="recap_story_fact_last">Dernier de l\'année</string>
+    <string name="recap_story_fact_busiest_month">Mois le plus chargé</string>
+    <plurals name="recap_story_fact_month_count">
+        <item quantity="one">%1$d livre lu</item>
+        <item quantity="other">%1$d livres lus</item>
+    </plurals>
+    <string name="recap_story_mosaic_title">Tout ce que tu as lu</string>
+    <plurals name="recap_story_mosaic_subtitle">
+        <item quantity="one">%1$d livre en %2$d, dans l\'ordre où tu les as lus</item>
+        <item quantity="other">%1$d livres en %2$d, dans l\'ordre où tu les as lus</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notification_channel_recap_name">Récap annuel</string>
+    <string name="notification_channel_recap_description">Prévient quand le bilan de l\'année devient disponible.</string>
+    <string name="notification_recap_title">Ton récap %1$d est prêt</string>
+    <string name="notification_recap_text">Découvre le bilan de tes lectures de l\'année.</string>
 </resources>

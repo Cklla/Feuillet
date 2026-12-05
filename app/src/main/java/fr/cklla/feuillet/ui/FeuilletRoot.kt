@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,16 +19,22 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import fr.cklla.feuillet.domain.model.AuthState
+import fr.cklla.feuillet.notification.NotificationDestination
 import fr.cklla.feuillet.ui.bibliotheque.BibliothequeScreen
 import fr.cklla.feuillet.ui.components.BottomNavBar
 import fr.cklla.feuillet.ui.compte.CompteScreen
 import fr.cklla.feuillet.ui.fiche.FicheLivreScreen
 import fr.cklla.feuillet.ui.saga.SagaScreen
+import fr.cklla.feuillet.ui.permission.RequestNotificationPermissionOnce
+import fr.cklla.feuillet.ui.stats.RecapBooksScreen
+import fr.cklla.feuillet.ui.stats.RecapScreen
+import fr.cklla.feuillet.ui.stats.RecapStoryScreen
 import fr.cklla.feuillet.ui.stats.StatsScreen
 import fr.cklla.feuillet.ui.login.AuthGateViewModel
 import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
 import fr.cklla.feuillet.ui.navigation.route
+import fr.cklla.feuillet.ui.navigation.toRoute
 import fr.cklla.feuillet.ui.recherche.ApercuScreen
 import fr.cklla.feuillet.ui.recherche.RechercheScreen
 import fr.cklla.feuillet.ui.recherche.RechercheViewModel
@@ -43,7 +50,11 @@ import fr.cklla.feuillet.ui.theme.BackgroundDark
  * de connexion, l'utilisateur est peut-être déjà connecté, ni application).
  */
 @Composable
-fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
+fun FeuilletRoot(
+    authGateViewModel: AuthGateViewModel = hiltViewModel(),
+    pendingDestination: NotificationDestination? = null,
+    onPendingDestinationConsumed: () -> Unit = {},
+) {
     val authState by authGateViewModel.authState.collectAsStateWithLifecycle()
     when (authState) {
         AuthState.Initializing -> {
@@ -57,7 +68,22 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
         is AuthState.SignedIn -> Unit
     }
 
+    // Une seule fois après la connexion, jamais à un moment arbitraire : la notification du récap
+    // ne part pas sans cette permission, mais rien d'autre n'en dépend.
+    RequestNotificationPermissionOnce()
+
     val navController = rememberNavController()
+
+    // Notification tapée : ouvre l'écran visé, puis se déclare consommée pour ne pas re-naviguer à
+    // chaque recomposition. Placé après le portail de connexion : une destination reçue avant la
+    // connexion est ouverte dès qu'elle aboutit.
+    LaunchedEffect(pendingDestination) {
+        pendingDestination?.let { destination ->
+            destination.toRoute()?.let { route -> navController.navigate(route) }
+            onPendingDestinationConsumed()
+        }
+    }
+
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val selectedTab = AppTab.entries.find { it.route == currentRoute }
 
@@ -130,10 +156,44 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
                 )
             }
             composable(FeuilletDestinations.COMPTE) {
-                CompteScreen(onStatsClick = { navController.navigate(FeuilletDestinations.STATS) })
+                CompteScreen(
+                    onStatsClick = { navController.navigate(FeuilletDestinations.STATS) },
+                    onRecapClick = { year -> navController.navigate(FeuilletDestinations.recap(year)) },
+                )
             }
             composable(FeuilletDestinations.STATS) {
                 StatsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = FeuilletDestinations.RECAP,
+                arguments = listOf(navArgument(FeuilletDestinations.RECAP_ARG_YEAR) { type = NavType.IntType }),
+            ) {
+                RecapScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onBookListClick = { year, kind -> navController.navigate(FeuilletDestinations.recapBooks(year, kind)) },
+                    onStoryClick = { year -> navController.navigate(FeuilletDestinations.recapStory(year)) },
+                )
+            }
+            composable(
+                route = FeuilletDestinations.RECAP_STORY,
+                arguments = listOf(navArgument(FeuilletDestinations.RECAP_ARG_YEAR) { type = NavType.IntType }),
+            ) {
+                RecapStoryScreen(
+                    onCloseClick = { navController.popBackStack() },
+                    onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) },
+                )
+            }
+            composable(
+                route = FeuilletDestinations.RECAP_BOOKS,
+                arguments = listOf(
+                    navArgument(FeuilletDestinations.RECAP_ARG_YEAR) { type = NavType.IntType },
+                    navArgument(FeuilletDestinations.RECAP_ARG_KIND) { type = NavType.StringType },
+                ),
+            ) {
+                RecapBooksScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) },
+                )
             }
         }
     }

@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.cklla.feuillet.R
 import fr.cklla.feuillet.ui.components.ScreenHeader
+import fr.cklla.feuillet.ui.theme.AccentPurple
 import fr.cklla.feuillet.ui.theme.AccentPurpleLight
 import fr.cklla.feuillet.ui.theme.BorderHairline
 import fr.cklla.feuillet.ui.theme.ErrorCoral
@@ -43,19 +47,24 @@ import fr.cklla.feuillet.ui.theme.FeuilletTheme
 import fr.cklla.feuillet.ui.theme.SurfaceCard
 import fr.cklla.feuillet.ui.theme.TextMuted
 import fr.cklla.feuillet.ui.theme.TextPrimary
+import fr.cklla.feuillet.ui.theme.TextSecondary
 
 @Composable
 fun CompteScreen(
     onStatsClick: () -> Unit,
+    onRecapClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CompteViewModel = hiltViewModel(),
 ) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val recap by viewModel.recap.collectAsStateWithLifecycle()
     val unsentWrites by viewModel.unsentWrites.collectAsStateWithLifecycle()
     CompteContent(
         signedInAs = currentUser?.displayName,
         onSignOutClick = viewModel::onSignOutClicked,
         onStatsClick = onStatsClick,
+        recap = recap,
+        onRecapClick = onRecapClick,
         modifier = modifier,
     )
     unsentWrites?.let { count ->
@@ -72,6 +81,8 @@ private fun CompteContent(
     signedInAs: String?,
     onSignOutClick: () -> Unit,
     onStatsClick: () -> Unit,
+    recap: RecapCardState?,
+    onRecapClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -90,6 +101,9 @@ private fun CompteContent(
                 AccountRow(signedInAs = signedInAs, onSignOutClick = onSignOutClick)
             }
             StatsCard(onClick = onStatsClick)
+            if (recap != null) {
+                RecapCard(recap = recap, onClick = { onRecapClick(recap.year) })
+            }
             SourcesSection()
         }
     }
@@ -136,6 +150,50 @@ private fun StatsCard(onClick: () -> Unit) {
     ) {
         Text(text = stringResource(R.string.compte_stats_action), style = FeuilletTextStyles.cardTitle, color = TextPrimary)
         Text(text = stringResource(R.string.compte_stats_subtitle), style = FeuilletTextStyles.cardSubtitle, color = TextMuted)
+    }
+}
+
+/**
+ * Carte du récap annuel, mise en avant par la teinte violette : elle n'apparaît que dans la fenêtre
+ * du récap (voir `recapTargetYear`), quelques semaines par an.
+ */
+@Composable
+private fun RecapCard(recap: RecapCardState, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(AccentPurple.copy(alpha = 0.14f))
+            .border(BorderStroke(1.dp, AccentPurple.copy(alpha = 0.5f)), RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text = stringResource(R.string.compte_recap_kicker), style = FeuilletTextStyles.kicker, color = AccentPurpleLight)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text(
+                    text = stringResource(R.string.compte_recap_title, recap.year),
+                    style = FeuilletTextStyles.statValueMedium,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.compte_recap_subtitle, recap.readCount, recap.readCount),
+                    style = FeuilletTextStyles.cardSubtitle,
+                    color = TextSecondary,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = AccentPurpleLight,
+            )
+        }
     }
 }
 
@@ -201,5 +259,11 @@ private fun UnsentWritesDialog(count: Int, onConfirm: () -> Unit, onDismiss: () 
 @Preview(showBackground = true, backgroundColor = 0xFF0A0812)
 @Composable
 private fun CompteScreenPreview() {
-    FeuilletTheme { CompteContent(signedInAs = "Lecteur", onSignOutClick = {}, onStatsClick = {}) }
+    FeuilletTheme { CompteContent(
+            signedInAs = "Lecteur",
+            onSignOutClick = {},
+            onStatsClick = {},
+            recap = RecapCardState(year = 2026, readCount = 12),
+            onRecapClick = {},
+        ) }
 }
