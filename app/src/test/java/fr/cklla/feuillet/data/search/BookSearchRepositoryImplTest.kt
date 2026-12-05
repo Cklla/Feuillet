@@ -189,6 +189,27 @@ class BookSearchRepositoryImplTest {
     }
 
     @Test
+    fun `un titre de fiche suivi du rang du tome est accepte quand le rang correspond`() = runTest {
+        val google = FakeGoogle { q ->
+            if (q.startsWith("978")) listOf(hit("isbn", "Les Maîtres enlumineurs Tome 1", q, cover = null))
+            else listOf(
+                hit("sans", "Les Maîtres enlumineurs L'intégrale", cover = null),
+                hit("tome2", "Les Maîtres enlumineurs - tome 2"),
+                hit("tome1", "Les Maîtres enlumineurs - tome 1"),
+            )
+        }
+        val roman = SearchResult(
+            key = "bnf:x", kind = BookKind.ROMAN, title = "Les maîtres enlumineurs",
+            authors = listOf("Auteur"), isbn13 = "9782226441515",
+        )
+        val repo = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google)
+        assertEquals("tome1", repo.withCover(roman).googleBooksId)
+        // Un rang connu différent écarte la fiche « tome 1 » ; seule la fiche du bon tome convient.
+        assertEquals("tome2", repo.withCover(roman.copy(sagaPosition = 2)).googleBooksId)
+        assertNull(repo.withCover(roman.copy(sagaPosition = 3)).coverUrl)
+    }
+
+    @Test
     fun `une autre edition d'un auteur different n'est pas acceptee`() = runTest {
         val google = FakeGoogle { q ->
             if (q.startsWith("978")) emptyList()

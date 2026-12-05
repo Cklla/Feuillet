@@ -89,7 +89,19 @@ class BookSearchRepositoryImpl(
         return result.copy(coverUrl = chosen?.coverUrl ?: result.coverUrl, googleBooksId = id)
     }
 
-    private fun sameTitle(result: SearchResult, hit: GoogleBookHit) = normalizeTitle(hit.title) == normalizeTitle(result.title)
+    /**
+     * Vrai si la fiche porte le même titre que le résultat. Google ajoute souvent le rang du tome
+     * (« Les Maîtres enlumineurs - tome 1 ») : ce suffixe est toléré s'il désigne le bon tome (le rang
+     * connu du résultat, ou le tome 1 quand il est inconnu), jamais un autre texte.
+     */
+    private fun sameTitle(result: SearchResult, hit: GoogleBookHit): Boolean {
+        val wanted = normalizeTitle(result.title)
+        val found = normalizeTitle(hit.title)
+        if (found == wanted) return true
+        if (!found.startsWith("$wanted ")) return false
+        val volume = VOLUME_SUFFIX.matchEntire(found.removePrefix("$wanted "))?.groupValues?.get(2)?.toIntOrNull() ?: return false
+        return volume == (result.sagaPosition ?: 1)
+    }
 
     /** Vrai si les deux listes d'auteurs ont un mot (de trois lettres ou plus) en commun, ou si l'une d'elles est vide. */
     private fun sharesAuthor(a: List<String>, b: List<String>): Boolean {
@@ -121,5 +133,8 @@ class BookSearchRepositoryImpl(
 
     private companion object {
         const val MIN_MANGA_TITLE_LENGTH = 4
+
+        /** Reste d'un titre normalisé après le titre du livre : « tome 1 », « t 2 », « vol 3 »… */
+        val VOLUME_SUFFIX = Regex("^(tome|t|vol|volume)\\s*(\\d+)$")
     }
 }
