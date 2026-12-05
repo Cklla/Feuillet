@@ -12,6 +12,8 @@ import fr.cklla.feuillet.data.remote.googlebooks.SupabaseGoogleBooksApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaCatalog
 import fr.cklla.feuillet.data.remote.mangabaka.RequestBudget
+import fr.cklla.feuillet.data.remote.translation.SupabaseSynopsisTranslator
+import fr.cklla.feuillet.domain.repository.SynopsisTranslator
 import fr.cklla.feuillet.data.search.BookSearchRepositoryImpl
 import fr.cklla.feuillet.domain.repository.BookSearchRepository
 import fr.cklla.feuillet.domain.util.TimeSource
@@ -69,6 +71,13 @@ object NetworkModule {
     @Singleton
     fun provideGoogleBooksApi(client: SupabaseClient): GoogleBooksApi =
         SupabaseGoogleBooksApi(client, RequestBudget(now = SystemClock::elapsedRealtime))
+
+    @Provides
+    @Singleton
+    fun provideSynopsisTranslator(client: SupabaseClient): SynopsisTranslator =
+        // Une traduction coûte : au plus 5 demandes par minute, très au-dessus d'un usage réel (un
+        // déroulé à la fois) et assez bas pour qu'une boucle ne vide pas le plafond de dépense.
+        SupabaseSynopsisTranslator(client, RequestBudget(maxPerWindow = 5, now = SystemClock::elapsedRealtime))
 
     @Provides
     @Singleton

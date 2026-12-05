@@ -49,6 +49,11 @@
     <!-- Aperçu d'un résultat -->
     <string name="apercu_back">Retour</string>
     <string name="apercu_synopsis_label">Résumé</string>
+    <string name="synopsis_expand">Dérouler le résumé</string>
+    <string name="synopsis_collapse">Replier le résumé</string>
+    <string name="synopsis_loading">Traduction en cours…</string>
+    <string name="synopsis_failed">Traduction indisponible pour le moment. Repliez puis dépliez le résumé pour réessayer.</string>
+    <string name="synopsis_translated">Traduit automatiquement</string>
     <string name="apercu_synopsis_none">Pas de résumé disponible</string>
     <string name="apercu_synopsis_source">Résumé de l\'éditeur · BnF, récupéré le %1$s</string>
     <string name="apercu_saga">Tome %1$d de %2$s</string>
