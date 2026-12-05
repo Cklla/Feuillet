@@ -95,7 +95,7 @@ class RechercheViewModelTest {
 
     private fun roman(key: String, title: String = "Shining") = SearchResult(key = key, kind = BookKind.ROMAN, title = title, authors = listOf("Stephen King"), isbn13 = null)
 
-    private fun TestScope.viewModel(search: FakeSearch, books: FakeBooks = FakeBooks()): RechercheViewModel {
+    private fun TestScope.viewModel(search: BookSearchRepository, books: FakeBooks = FakeBooks()): RechercheViewModel {
         val vm = RechercheViewModel(search, books)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect { } }
         return vm
@@ -326,6 +326,48 @@ class RechercheViewModelTest {
 
         vm.add("a"); runCurrent()
         assertEquals("https://exemple.test/a.jpg", books.added.single().coverUrl)
+    }
+
+    @Test
+    fun `un ajout direct depuis la liste cherche la couverture du roman`() = runTest(dispatcher) {
+        val search = FakeSearch().apply { answer = { SearchOutcome(listOf(roman("a"))) } }
+        val books = FakeBooks()
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Shining"); vm.onSearchSubmit(); runCurrent()
+
+        vm.add("a"); runCurrent()
+
+        assertEquals(listOf("a"), search.coverCalls)
+        assertEquals("https://exemple.test/a.jpg", books.added.single().coverUrl)
+    }
+
+    @Test
+    fun `l'ajout groupe des tomes d'une saga cherche la couverture de chaque tome`() = runTest(dispatcher) {
+        val tomes = listOf(tomeDeSaga("t1", 1), tomeDeSaga("t2", 2), tomeDeSaga("t3", 3))
+        val search = FakeSearch().apply { answer = { SearchOutcome(tomes) } }
+        val books = FakeBooks()
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Harry Potter"); vm.onSearchSubmit(); runCurrent()
+
+        vm.addOtherSagaTomes("t1"); runCurrent()
+
+        assertEquals(listOf("t2", "t3"), search.coverCalls)
+        assertEquals(listOf("https://exemple.test/t2.jpg", "https://exemple.test/t3.jpg"), books.addedInSaga.map { it.first.coverUrl })
+    }
+
+    @Test
+    fun `sans reponse de la source de couvertures le livre est quand meme ajoute`() = runTest(dispatcher) {
+        val search = object : BookSearchRepository {
+            override suspend fun search(query: String) = SearchOutcome(listOf(roman("a")))
+            override suspend fun withCover(result: SearchResult) = result
+        }
+        val books = FakeBooks()
+        val vm = viewModel(search, books)
+        vm.onQueryChange("Shining"); vm.onSearchSubmit(); runCurrent()
+
+        vm.add("a"); runCurrent()
+
+        assertNull(books.added.single().coverUrl)
     }
 
     @Test

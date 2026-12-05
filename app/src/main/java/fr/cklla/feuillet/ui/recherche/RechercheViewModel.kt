@@ -200,13 +200,17 @@ class RechercheViewModel @Inject constructor(
         }
     }
 
-    // Un roman de saga entre par la saga (créée ou retrouvée) ; tout le reste entre seul.
+    // Un roman de saga entre par la saga (créée ou retrouvée) ; tout le reste entre seul. Un roman de
+    // la BnF n'a pas de couverture : on la cherche ici aussi, car l'ajout direct depuis la liste et
+    // l'ajout groupé des tomes d'une saga n'ont jamais ouvert l'aperçu qui la cherche d'habitude.
+    // Sans réponse de Google Books, le livre entre quand même, avec le gabarit de couverture.
     private suspend fun addResult(result: SearchResult): Resource<String> {
-        val sagaTitle = result.sagaTitle
-        return if (result.kind == BookKind.ROMAN && sagaTitle != null) {
-            books.addBookInSaga(result.toBook().copy(sagaPosition = result.sagaPosition), sagaTitle)
+        val complete = search.withCover(result)
+        val sagaTitle = complete.sagaTitle
+        return if (complete.kind == BookKind.ROMAN && sagaTitle != null) {
+            books.addBookInSaga(complete.toBook().copy(sagaPosition = complete.sagaPosition), sagaTitle)
         } else {
-            books.addBook(result.toBook())
+            books.addBook(complete.toBook())
         }
     }
 
