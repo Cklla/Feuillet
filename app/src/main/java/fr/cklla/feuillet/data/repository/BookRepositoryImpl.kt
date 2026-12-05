@@ -22,6 +22,7 @@ import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.AuthRepository
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.util.TimeSource
@@ -149,6 +150,30 @@ class BookRepositoryImpl @Inject constructor(
     }.fold(
         onSuccess = { Resource.Success(Unit) },
         onFailure = { Resource.Error("Impossible de mettre à jour ce livre.", it) },
+    )
+
+    override suspend fun updateSynopsis(
+        id: String,
+        synopsis: String?,
+        source: SynopsisSource,
+        fetchedAt: Long,
+    ): Resource<Unit> = runCatching {
+        var written = false
+        writeMutex.withLock {
+            transactions.run {
+                val before = bookDao.getByIdOnce(id)?.toDomainOrNull() ?: error("Livre introuvable ou illisible")
+                if (before.synopsis == null && before.synopsisSource != SynopsisSource.AUCUN) {
+                    val updated = before.copy(synopsis = synopsis, synopsisSource = source, synopsisFetchedAt = fetchedAt)
+                    bookDao.update(updated.toEntity())
+                    outboxDao.enqueueBookUpdate(id, changedBookColumns(before, updated))
+                    written = true
+                }
+            }
+        }
+        if (written) outboxScheduler.requestFlush()
+    }.fold(
+        onSuccess = { Resource.Success(Unit) },
+        onFailure = { Resource.Error("Impossible d'enregistrer le résumé.", it) },
     )
 
     // La date de fin est dérivée à chaque transition de statut plutôt que laissée à l'écran : un seul

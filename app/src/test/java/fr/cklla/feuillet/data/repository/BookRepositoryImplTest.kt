@@ -331,4 +331,55 @@ class BookRepositoryImplTest {
             operations(),
         )
     }
+
+    @Test
+    fun `updateSynopsis ne touche ni a la note ni au statut modifies pendant la traduction`() = runTest {
+        val id = add(roman(ReadStatus.A_LIRE))
+        // L'utilisateur note le livre pendant que la traduction tourne.
+        repository.updateBook(repository.observeBookById(id).first()!!.copy(rating = 4, status = ReadStatus.EN_COURS, notes = "Super"))
+        val before = outbox.pending.size
+
+        val result = repository.updateSynopsis(id, "Un résumé traduit.", SynopsisSource.TRADUIT, 7_000L)
+
+        assertTrue(result is Resource.Success)
+        val book = repository.observeBookById(id).first()!!
+        assertEquals("Un résumé traduit.", book.synopsis)
+        assertEquals(SynopsisSource.TRADUIT, book.synopsisSource)
+        assertEquals(7_000L, book.synopsisFetchedAt)
+        assertEquals(4, book.rating)
+        assertEquals(ReadStatus.EN_COURS, book.status)
+        assertEquals("Super", book.notes)
+        assertEquals(setOf("synopsis", "synopsis_source", "synopsis_fetched_at"), outbox.pending.drop(before).single().changedColumns())
+    }
+
+    @Test
+    fun `updateSynopsis enregistre l'absence de synopsis sans texte`() = runTest {
+        val id = add(roman())
+
+        repository.updateSynopsis(id, null, SynopsisSource.AUCUN, 7_000L)
+
+        val book = repository.observeBookById(id).first()!!
+        assertNull(book.synopsis)
+        assertEquals(SynopsisSource.AUCUN, book.synopsisSource)
+    }
+
+    @Test
+    fun `updateSynopsis n'ecrase ni un resume deja la ni une reponse definitive`() = runTest {
+        val withSummary = add(roman().copy(synopsis = "Résumé de la BnF.", synopsisSource = SynopsisSource.EDITEUR, synopsisFetchedAt = 1L))
+        val noSummary = add(roman(title = "Autre").copy(synopsisSource = SynopsisSource.AUCUN, synopsisFetchedAt = 1L))
+        val before = outbox.pending.size
+
+        repository.updateSynopsis(withSummary, "Traduction.", SynopsisSource.TRADUIT, 7_000L)
+        repository.updateSynopsis(noSummary, "Traduction.", SynopsisSource.TRADUIT, 7_000L)
+
+        assertEquals("Résumé de la BnF.", repository.observeBookById(withSummary).first()?.synopsis)
+        assertNull(repository.observeBookById(noSummary).first()?.synopsis)
+        assertEquals(before, outbox.pending.size)
+    }
+
+    @Test
+    fun `updateSynopsis d'un livre disparu est une erreur sans ecriture`() = runTest {
+        assertTrue(repository.updateSynopsis("absent", "Texte.", SynopsisSource.TRADUIT, 7_000L) is Resource.Error)
+        assertTrue(outbox.pending.isEmpty())
+    }
 }

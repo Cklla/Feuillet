@@ -4,7 +4,9 @@ import { UpstreamError } from "./errors.ts";
 // reprises d'une valeur du client ; ce contrôle garantit qu'aucun chemin du code ne pourrait en
 // viser une autre (pas de proxy ouvert).
 export const GOOGLE_BOOKS_ORIGIN = "https://www.googleapis.com";
-const ALLOWED_ORIGINS: ReadonlySet<string> = new Set([GOOGLE_BOOKS_ORIGIN]);
+export const MANGABAKA_ORIGIN = "https://api.mangabaka.org";
+export const TRANSLATION_ORIGIN = "https://api.anthropic.com";
+const ALLOWED_ORIGINS: ReadonlySet<string> = new Set([GOOGLE_BOOKS_ORIGIN, MANGABAKA_ORIGIN, TRANSLATION_ORIGIN]);
 
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 // Plafond de lecture d'une réponse amont : très au-dessus d'une réponse réelle.

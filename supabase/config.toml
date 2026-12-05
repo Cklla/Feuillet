@@ -7,3 +7,6 @@ project_id = "feuillet"
 # fonction (_shared/auth.ts), qui refuse en plus les comptes anonymes.
 [functions.feuillet-google-books]
 verify_jwt = true
+
+[functions.feuillet-traduction]
+verify_jwt = true
