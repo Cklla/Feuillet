@@ -2,6 +2,7 @@ package fr.cklla.feuillet.ui.recherche
 
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
 import fr.cklla.feuillet.domain.model.SynopsisSource
@@ -74,6 +75,12 @@ class RechercheViewModelTest {
         override suspend fun addSaga(saga: Saga): Resource<String> = error("non utilisé")
         override suspend fun updateSaga(saga: Saga): Resource<Unit> = error("non utilisé")
         override suspend fun deleteSaga(id: String): Resource<Unit> = error("non utilisé")
+        override suspend fun setStatus(id: String, status: ReadStatus): Resource<Unit> = error("non utilisé")
+        override suspend fun setFinishedYear(id: String, year: Int): Resource<Unit> = error("non utilisé")
+        override suspend fun setRating(id: String, rating: Int?): Resource<Unit> = error("non utilisé")
+        override suspend fun setNotes(id: String, notes: String): Resource<Unit> = error("non utilisé")
+        override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
+        override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
     }
 
     private fun roman(key: String, title: String = "Shining") = SearchResult(key = key, kind = BookKind.ROMAN, title = title, authors = listOf("Stephen King"), isbn13 = null)

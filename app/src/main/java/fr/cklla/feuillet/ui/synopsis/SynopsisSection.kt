@@ -25,6 +25,11 @@ import fr.cklla.feuillet.ui.theme.ErrorCoral
 import fr.cklla.feuillet.ui.theme.FeuilletTextStyles
 import fr.cklla.feuillet.ui.theme.TextMuted
 import fr.cklla.feuillet.ui.theme.TextSecondary
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * Résumé repliable d'une fiche. Replié par défaut ; [onToggle] est appelé au déroulé comme au repli, et
@@ -58,6 +63,13 @@ fun SynopsisSection(
                 is SynopsisContent.Stored -> {
                     Text(text = content.text, style = FeuilletTextStyles.notesText, color = TextSecondary)
                     if (content.translated) Mention(R.string.synopsis_translated)
+                    content.editorFetchedAt?.let { fetched ->
+                        Text(
+                            text = stringResource(R.string.apercu_synopsis_source, formatDate(fetched)),
+                            style = FeuilletTextStyles.cardSubtitle,
+                            color = TextMuted,
+                        )
+                    }
                 }
                 is SynopsisContent.Transient -> {
                     Text(text = content.text, style = FeuilletTextStyles.notesText, color = TextSecondary)
@@ -70,6 +82,10 @@ fun SynopsisSection(
         }
     }
 }
+
+private fun formatDate(epochMillis: Long): String =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.FRENCH)
+        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
 @Composable
 private fun Mention(textRes: Int) {

@@ -382,4 +382,169 @@ class BookRepositoryImplTest {
         assertTrue(repository.updateSynopsis("absent", "Texte.", SynopsisSource.TRADUIT, 7_000L) is Resource.Error)
         assertTrue(outbox.pending.isEmpty())
     }
+
+    @Test
+    fun `updateSynopsis ne relance la file que si une ecriture a eu lieu`() = runTest {
+        val withSummary = add(roman().copy(synopsis = "Résumé de la BnF.", synopsisSource = SynopsisSource.EDITEUR, synopsisFetchedAt = 1L))
+        val empty = add(roman(title = "Autre"))
+        val before = scheduler.requestCount
+
+        repository.updateSynopsis(withSummary, "Traduction.", SynopsisSource.TRADUIT, 7_000L)
+        assertEquals(before, scheduler.requestCount)
+
+        repository.updateSynopsis(empty, "Traduction.", SynopsisSource.TRADUIT, 7_000L)
+        assertEquals(before + 1, scheduler.requestCount)
+    }
+
+    @Test
+    fun `updateSynopsis refuse un texte sans origine de texte et une origine de texte sans texte`() = runTest {
+        val id = add(roman())
+        val before = outbox.pending.size
+
+        assertTrue(repository.updateSynopsis(id, "Texte.", SynopsisSource.AUCUN, 7_000L) is Resource.Error)
+        assertTrue(repository.updateSynopsis(id, null, SynopsisSource.TRADUIT, 7_000L) is Resource.Error)
+        assertTrue(repository.updateSynopsis(id, "  ", SynopsisSource.TRADUIT, 7_000L) is Resource.Error)
+
+        assertNull(repository.observeBookById(id).first()?.synopsisSource)
+        assertEquals(before, outbox.pending.size)
+    }
+
+    @Test
+    fun `setStatus pose la date de fin a l'entree dans Lu et l'efface a la sortie`() = runTest {
+        val id = add(roman())
+        now = 5_000L
+
+        repository.setStatus(id, ReadStatus.LU)
+        assertEquals(5_000L, repository.observeBookById(id).first()?.finishedAt)
+
+        now = 9_000L
+        repository.setStatus(id, ReadStatus.ABANDONNE)
+        assertEquals("passer de Lu à Abandonné conserve la date", 5_000L, repository.observeBookById(id).first()?.finishedAt)
+
+        repository.setStatus(id, ReadStatus.EN_COURS)
+        assertNull(repository.observeBookById(id).first()?.finishedAt)
+    }
+
+    @Test
+    fun `setStatus n'envoie que le statut et la date de fin`() = runTest {
+        val id = add(roman())
+        val before = outbox.pending.size
+
+        repository.setStatus(id, ReadStatus.LU)
+
+        assertEquals(setOf("status", "finished_at"), outbox.pending.drop(before).single().changedColumns())
+    }
+
+    @Test
+    fun `une modification ciblee ne remet pas a leur ancienne valeur les autres colonnes`() = runTest {
+        val id = add(roman())
+        // L'écran a chargé le livre sans note ; une note arrive ensuite (autre action, autre appareil).
+        repository.setRating(id, 4)
+        val before = outbox.pending.size
+
+        repository.setNotes(id, "Super")
+
+        val book = repository.observeBookById(id).first()!!
+        assertEquals(4, book.rating)
+        assertEquals("Super", book.notes)
+        assertEquals(setOf("notes"), outbox.pending.drop(before).single().changedColumns())
+    }
+
+    @Test
+    fun `setFinishedYear change l'annee d'un livre lu et garde le statut`() = runTest {
+        now = 1_800_000_000_000L // 2027
+        val id = add(roman(ReadStatus.LU))
+        val result = repository.setFinishedYear(id, 2019)
+
+        assertTrue(result is Resource.Success)
+        val book = repository.observeBookById(id).first()!!
+        assertEquals(ReadStatus.LU, book.status)
+        assertEquals(2019, java.time.Instant.ofEpochMilli(book.finishedAt!!).atZone(java.time.ZoneId.systemDefault()).year)
+    }
+
+    @Test
+    fun `setFinishedYear refuse un livre pas lu, une annee future et ne rien ecrit`() = runTest {
+        now = 1_800_000_000_000L
+        val enCours = add(roman(ReadStatus.EN_COURS))
+        val lu = add(roman(ReadStatus.LU, title = "Lu"))
+        val before = outbox.pending.size
+
+        assertTrue(repository.setFinishedYear(enCours, 2019) is Resource.Error)
+        assertTrue(repository.setFinishedYear(lu, 2999) is Resource.Error)
+
+        assertNull(repository.observeBookById(enCours).first()?.finishedAt)
+        assertEquals(before, outbox.pending.size)
+    }
+
+    @Test
+    fun `setFinishedYear sur l'annee deja enregistree n'ecrit rien`() = runTest {
+        now = 1_700_000_000_000L
+        val id = add(roman(ReadStatus.LU))
+        val before = outbox.pending.size
+        val requests = scheduler.requestCount
+        val currentYear = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).year
+
+        repository.setFinishedYear(id, currentYear)
+
+        assertEquals(1_700_000_000_000L, repository.observeBookById(id).first()?.finishedAt)
+        assertEquals(before, outbox.pending.size)
+        assertEquals(requests, scheduler.requestCount)
+    }
+
+    @Test
+    fun `setRating accepte 1 a 5 et null, refuse le reste`() = runTest {
+        val id = add(roman())
+
+        assertTrue(repository.setRating(id, 5) is Resource.Success)
+        assertEquals(5, repository.observeBookById(id).first()?.rating)
+        assertTrue(repository.setRating(id, null) is Resource.Success)
+        assertNull(repository.observeBookById(id).first()?.rating)
+        assertTrue(repository.setRating(id, 0) is Resource.Error)
+        assertTrue(repository.setRating(id, 6) is Resource.Error)
+        assertNull(repository.observeBookById(id).first()?.rating)
+    }
+
+    @Test
+    fun `setNotes coupe a la borne du serveur sans casser une paire de substitution`() = runTest {
+        val id = add(roman())
+
+        repository.setNotes(id, "a".repeat(4_999) + "\uD83D\uDE00")
+
+        val notes = repository.observeBookById(id).first()!!.notes
+        assertEquals(4_999, notes.length)
+    }
+
+    @Test
+    fun `les deux formats possedes sont independants`() = runTest {
+        val id = add(roman())
+
+        repository.setOwnsPaper(id, true)
+        repository.setOwnsDigital(id, true)
+        repository.setOwnsPaper(id, false)
+
+        val book = repository.observeBookById(id).first()!!
+        assertEquals(false, book.ownsPaper)
+        assertEquals(true, book.ownsDigital)
+    }
+
+    @Test
+    fun `une modification ciblee d'un livre disparu est une erreur sans ecriture`() = runTest {
+        assertTrue(repository.setRating("absent", 3) is Resource.Error)
+        assertTrue(repository.setStatus("absent", ReadStatus.LU) is Resource.Error)
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `une modification identique n'ecrit rien et ne relance pas la file`() = runTest {
+        val id = add(roman())
+        val before = outbox.pending.size
+        val requests = scheduler.requestCount
+
+        repository.setRating(id, null)
+        repository.setNotes(id, "")
+        repository.setOwnsPaper(id, false)
+
+        assertEquals(before, outbox.pending.size)
+        assertEquals(requests, scheduler.requestCount)
+    }
 }

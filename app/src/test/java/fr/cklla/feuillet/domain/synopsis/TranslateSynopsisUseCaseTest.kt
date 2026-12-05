@@ -45,6 +45,12 @@ class TranslateSynopsisUseCaseTest {
         override suspend fun addSaga(saga: Saga): Resource<String> = error("inutilisé")
         override suspend fun updateSaga(saga: Saga): Resource<Unit> = error("inutilisé")
         override suspend fun deleteSaga(id: String): Resource<Unit> = error("inutilisé")
+        override suspend fun setStatus(id: String, status: ReadStatus): Resource<Unit> = error("inutilisé")
+        override suspend fun setFinishedYear(id: String, year: Int): Resource<Unit> = error("inutilisé")
+        override suspend fun setRating(id: String, rating: Int?): Resource<Unit> = error("inutilisé")
+        override suspend fun setNotes(id: String, notes: String): Resource<Unit> = error("inutilisé")
+        override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> = error("inutilisé")
+        override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> = error("inutilisé")
     }
 
     private class FakeTranslator(var answer: () -> TranslationResult) : SynopsisTranslator {

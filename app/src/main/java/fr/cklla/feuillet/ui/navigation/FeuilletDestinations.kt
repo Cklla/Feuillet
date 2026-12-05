@@ -16,6 +16,12 @@ object FeuilletDestinations {
 
     /** Aperçu d'un résultat de recherche, au-dessus de la Recherche (sans barre basse). */
     const val APERCU = "apercu"
+
+    /** Fiche d'un livre de la bibliothèque, au-dessus de l'onglet d'où on l'ouvre (sans barre basse). */
+    const val LIVRE_ARG_ID = "id"
+    const val LIVRE = "livre/{$LIVRE_ARG_ID}"
+
+    fun livre(id: String): String = "livre/$id"
 }
 
 /** Route associée à chaque onglet de la navigation basse. */
