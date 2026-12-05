@@ -166,7 +166,7 @@ class SupabaseBookDataSource @Inject constructor(
             block()
         } catch (e: PostgrestRestException) {
             if (isPermanentFailure(e.code)) {
-                throw PermanentRemoteException("Écriture refusée (${e.statusCode}, ${e.code}) : ${e.description ?: e.error}", e)
+                throw PermanentRemoteException("Écriture refusée (${e.statusCode}, ${e.code})", e)
             }
             throw e
         }

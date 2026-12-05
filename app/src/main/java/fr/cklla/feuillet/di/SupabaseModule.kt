@@ -51,9 +51,11 @@ object SupabaseModule {
         install(Auth) {
             this.sessionManager = sessionManager
         }
-        // Aucun schéma par défaut : chaque appel désigne le schéma `feuillet`, ce qui empêche de
-        // lire ou d'écrire par mégarde dans le schéma public ou dans celui d'une autre application.
-        install(Postgrest)
+        // Le SDK vise `public` par défaut : on le remplace par `feuillet` pour qu'une requête qui
+        // oublierait de désigner son schéma ne touche jamais celui d'une autre application.
+        install(Postgrest) {
+            defaultSchema = "feuillet"
+        }
         install(Realtime)
     }
 }
