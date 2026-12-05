@@ -138,6 +138,19 @@ class BnfUnimarcParserTest {
     }
 
     @Test
+    fun `une entite externe n'est jamais lue meme quand le moteur la permet`() {
+        val secret = java.io.File.createTempFile("entite", ".txt").apply {
+            writeText("42")
+            deleteOnExit()
+        }
+        val xml = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "${secret.toURI()}">]>
+            <srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:numberOfRecords>&e;</srw:numberOfRecords></srw:searchRetrieveResponse>"""
+        // Moteur sans aucun des réglages de durcissement : seule la résolution d'entités du gestionnaire protège.
+        val permissive = javax.xml.parsers.SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
+        assertEquals(0, BnfUnimarcParser.parse(xml.byteInputStream(Charsets.UTF_8), permissive).total)
+    }
+
+    @Test
     fun `l'ISBN-10 est converti et une cle de controle fausse est refusee`() {
         assertEquals("9782811649937", BnfUnimarcParser.toIsbn13("978-2-8116-4993-7"))
         assertEquals("9782070360024", BnfUnimarcParser.toIsbn13("2-07-036002-4"))

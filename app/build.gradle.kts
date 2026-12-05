@@ -20,6 +20,15 @@ val localProperties = Properties().apply {
     }
 }
 
+// Identifiants du keystore de release : absents en configuration debug et en CI, donc chargés de
+// façon optionnelle (un simple assembleDebug n'a pas besoin de ce fichier).
+val keystoreProperties = Properties().apply {
+    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+}
+
 android {
     namespace = "fr.cklla.feuillet"
     compileSdk {
@@ -31,7 +40,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -52,11 +61,35 @@ android {
         )
     }
 
+    signingConfigs {
+        // Défini seulement si keystore.properties existe : assembleRelease reste possible ailleurs
+        // (CI, autre machine) sans configuration de signature, tant qu'on ne publie pas depuis là.
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                // storeFile : chemin absolu, ou relatif à la racine du dépôt (là où vit keystore.properties).
+                fun required(key: String) = requireNotNull(keystoreProperties.getProperty(key)) {
+                    "keystore.properties : la clé « $key » est absente"
+                }
+                storeFile = rootProject.file(required("storeFile"))
+                storePassword = required("storePassword")
+                keyAlias = required("keyAlias")
+                keyPassword = required("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (keystoreProperties.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -70,6 +103,21 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+// Un build de release signé est un build publiable : sans l'URL du projet, la clé publishable et
+// l'identifiant client Google, il s'installerait mais ne pourrait ni se connecter ni rien
+// synchroniser. Le build non signé (CI) reste possible sans elles.
+if (keystoreProperties.isNotEmpty()) {
+    val missing = listOf("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "GOOGLE_WEB_CLIENT_ID")
+        .filter { localProperties.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) {
+        tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+            doFirst {
+                throw GradleException("Valeurs absentes de local.properties pour un build signé : ${missing.joinToString()}")
+            }
+        }
     }
 }
 
