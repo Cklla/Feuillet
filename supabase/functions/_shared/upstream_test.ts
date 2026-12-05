@@ -67,3 +67,12 @@ Deno.test("fetchJson applique le délai propre à l'appel et refuse de suivre un
   });
   assertEquals(seen!.redirect, "error");
 });
+
+Deno.test("fetchJson accepte MangaBaka et l'API de traduction, et refuse leurs sous-domaines et autres ports", async () => {
+  const ok = () => Promise.resolve(Response.json({ ok: 1 }));
+  await fetchJson({ url: new URL("https://api.mangabaka.org/v2/series/1"), method: "GET" }, ok);
+  await fetchJson({ url: new URL("https://api.anthropic.com/v1/messages"), method: "POST" }, ok);
+  for (const url of ["https://api.mangabaka.org.evil.example/", "https://evil.api.anthropic.com/", "https://api.anthropic.com:444/", "http://api.mangabaka.org/"]) {
+    await assertRejects(() => fetchJson({ url: new URL(url), method: "GET" }, ok), UpstreamError);
+  }
+});
