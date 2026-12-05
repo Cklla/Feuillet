@@ -24,13 +24,19 @@ class TranslateSynopsisUseCaseTest {
 
     private class FakeBooks(var book: Book?, var updateFails: Boolean = false) : BookRepository {
         val updates = mutableListOf<Book>()
+
+        /** Appelé pendant la traduction : simule ce que l'utilisateur fait entre-temps. */
+        var meanwhile: (() -> Unit)? = null
         override fun observeBookById(id: String): Flow<Book?> = flowOf(book)
-        override suspend fun updateBook(book: Book): Resource<Unit> {
+        override suspend fun updateSynopsis(id: String, synopsis: String?, source: SynopsisSource, fetchedAt: Long): Resource<Unit> {
             if (updateFails) return Resource.Error("échec")
-            updates += book
-            this.book = book
+            // Comme le vrai dépôt : seul le synopsis change, sur la ligne telle qu'elle est maintenant.
+            val current = book!!.copy(synopsis = synopsis, synopsisSource = source, synopsisFetchedAt = fetchedAt)
+            updates += current
+            book = current
             return Resource.Success(Unit)
         }
+        override suspend fun updateBook(book: Book): Resource<Unit> = error("le résumé s'enregistre par updateSynopsis")
         override fun observeBooks(): Flow<List<Book>> = error("inutilisé")
         override fun observeSagas(): Flow<List<Saga>> = error("inutilisé")
         override fun observeSagaById(id: String): Flow<Saga?> = error("inutilisé")
@@ -43,8 +49,10 @@ class TranslateSynopsisUseCaseTest {
 
     private class FakeTranslator(var answer: () -> TranslationResult) : SynopsisTranslator {
         val calls = mutableListOf<Pair<TranslationSource, String>>()
+        var onCall: () -> Unit = {}
         override suspend fun translate(source: TranslationSource, id: String): TranslationResult {
             calls += source to id
+            onCall()
             return answer()
         }
     }
@@ -134,11 +142,23 @@ class TranslateSynopsisUseCaseTest {
     }
 
     @Test
-    fun `seul le resume est modifie, le reste du livre est relu au moment de la demande`() {
-        val books = FakeBooks(manga.copy(rating = 4, notes = "Super"))
-        run(manga, FakeTranslator { TranslationResult.Translated("Deux frères.") }, books)
-        val saved = books.updates.single()
+    fun `une note donnee pendant la traduction n'est pas remise a l'ancienne valeur`() {
+        val books = FakeBooks(manga)
+        val translator = FakeTranslator { TranslationResult.Translated("Deux frères.") }
+        // Le livre change pendant l'appel, après la lecture initiale.
+        translator.onCall = { books.book = books.book!!.copy(rating = 4, status = ReadStatus.EN_COURS, notes = "Super") }
+        run(manga, translator, books)
+        val saved = books.book!!
         assertEquals(4, saved.rating)
+        assertEquals(ReadStatus.EN_COURS, saved.status)
         assertEquals("Super", saved.notes)
+        assertEquals("Deux frères.", saved.synopsis)
+    }
+
+    @Test
+    fun `un resume deja francais n'est pas presente comme traduit`() {
+        val translator = FakeTranslator { TranslationResult.Translated("Un résumé français.", automatic = false) }
+        val (outcome, _) = run(roman, translator)
+        assertEquals(SynopsisOutcome.Shown("Un résumé français.", translated = false), outcome)
     }
 }

@@ -46,7 +46,7 @@ class SynopsisControllerTest {
         scope.runCurrent()
         val state = controller.state.value
         assertEquals(SynopsisUiState(expanded = true, loading = false, translatedText = "Un roman."), state)
-        assertEquals(SynopsisContent.Transient("Un roman."), synopsisContent(roman, state))
+        assertEquals(SynopsisContent.Transient("Un roman.", translated = true), synopsisContent(roman, state))
     }
 
     @Test
@@ -110,6 +110,15 @@ class SynopsisControllerTest {
         assertEquals(SynopsisContent.Stored("Traduit.", translated = true), synopsisContent(traduit, controller.state.value))
         val editeur = roman.copy(synopsis = "Éditeur.", synopsisSource = SynopsisSource.EDITEUR)
         assertEquals(SynopsisContent.Stored("Éditeur.", translated = false), synopsisContent(editeur, controller.state.value))
+    }
+
+    @Test
+    fun `un resume Google Books deja francais s'affiche sans mention de traduction`() {
+        controller.onToggle(roman)
+        scope.runCurrent()
+        answer.complete(SynopsisOutcome.Shown("Un roman.", translated = false))
+        scope.runCurrent()
+        assertEquals(SynopsisContent.Transient("Un roman.", translated = false), synopsisContent(roman, controller.state.value))
     }
 
     @Test

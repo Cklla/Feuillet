@@ -4,6 +4,7 @@ import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.repository.BookSearchRepository
 import fr.cklla.feuillet.domain.repository.SearchOutcome
@@ -68,6 +69,7 @@ class RechercheViewModelTest {
         override fun observeSagas(): Flow<List<Saga>> = MutableStateFlow(emptyList())
         override fun observeSagaById(id: String): Flow<Saga?> = MutableStateFlow(null)
         override suspend fun updateBook(book: Book): Resource<Unit> = error("non utilisé")
+        override suspend fun updateSynopsis(id: String, synopsis: String?, source: SynopsisSource, fetchedAt: Long): Resource<Unit> = error("non utilisé")
         override suspend fun deleteBook(id: String): Resource<Unit> = error("non utilisé")
         override suspend fun addSaga(saga: Saga): Resource<String> = error("non utilisé")
         override suspend fun updateSaga(saga: Saga): Resource<Unit> = error("non utilisé")

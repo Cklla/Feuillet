@@ -18,12 +18,14 @@ import kotlinx.coroutines.launch
  *
  * @param translatedText traduction affichée sans être enregistrée (Google Books) ; effacée au repli, pour
  *   qu'un nouveau déroulé la relise.
+ * @param translatedAutomatically faux si ce texte était déjà en français (pas de mention de traduction).
  * @param failed la dernière demande a échoué ; le déroulé suivant réessaiera.
  */
 data class SynopsisUiState(
     val expanded: Boolean = false,
     val loading: Boolean = false,
     val translatedText: String? = null,
+    val translatedAutomatically: Boolean = true,
     val failed: Boolean = false,
 )
 
@@ -31,7 +33,7 @@ data class SynopsisUiState(
 sealed interface SynopsisContent {
     /** Résumé enregistré dans le livre ; [translated] pour la mention « Traduit automatiquement ». */
     data class Stored(val text: String, val translated: Boolean) : SynopsisContent
-    data class Transient(val text: String) : SynopsisContent
+    data class Transient(val text: String, val translated: Boolean) : SynopsisContent
     data object Loading : SynopsisContent
     data object Failed : SynopsisContent
     data object None : SynopsisContent
@@ -39,7 +41,7 @@ sealed interface SynopsisContent {
 
 fun synopsisContent(book: Book, state: SynopsisUiState): SynopsisContent = when {
     book.synopsis != null -> SynopsisContent.Stored(book.synopsis, translated = book.synopsisSource == SynopsisSource.TRADUIT)
-    state.translatedText != null -> SynopsisContent.Transient(state.translatedText)
+    state.translatedText != null -> SynopsisContent.Transient(state.translatedText, state.translatedAutomatically)
     state.loading -> SynopsisContent.Loading
     state.failed -> SynopsisContent.Failed
     else -> SynopsisContent.None
@@ -61,7 +63,7 @@ class SynopsisController(
     /** [book] est l'état courant du livre (il change quand la traduction est enregistrée). */
     fun onToggle(book: Book) {
         if (_state.value.expanded) {
-            _state.update { it.copy(expanded = false, translatedText = null, failed = false) }
+            _state.update { it.copy(expanded = false, translatedText = null, translatedAutomatically = true, failed = false) }
             return
         }
         _state.update { it.copy(expanded = true, failed = false) }
@@ -77,7 +79,7 @@ class SynopsisController(
             // enregistrée, le résumé est déjà dans le livre.
             if (!_state.value.expanded) return@launch
             when (outcome) {
-                is SynopsisOutcome.Shown -> _state.update { it.copy(translatedText = outcome.text) }
+                is SynopsisOutcome.Shown -> _state.update { it.copy(translatedText = outcome.text, translatedAutomatically = outcome.translated) }
                 SynopsisOutcome.Unavailable -> _state.update { it.copy(failed = true) }
                 SynopsisOutcome.Stored, SynopsisOutcome.NoSynopsis, SynopsisOutcome.NotApplicable -> Unit
             }

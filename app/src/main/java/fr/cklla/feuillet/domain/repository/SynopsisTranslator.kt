@@ -4,8 +4,11 @@ package fr.cklla.feuillet.domain.repository
 enum class TranslationSource { MANGABAKA, GOOGLE_BOOKS }
 
 sealed interface TranslationResult {
-    /** Synopsis français, déjà borné et sans HTML. */
-    data class Translated(val text: String) : TranslationResult
+    /**
+     * Synopsis français, déjà borné et sans HTML. [automatic] est faux quand la source était déjà en
+     * français et que rien n'a été traduit.
+     */
+    data class Translated(val text: String, val automatic: Boolean = true) : TranslationResult
 
     /** La source n'a pas de synopsis : réponse définitive. */
     data object NoSynopsis : TranslationResult

@@ -21,14 +21,27 @@ class SynopsisTranslationParserTest {
     }
 
     @Test
+    fun `une reponse sans modele indique que rien n'a ete traduit`() {
+        assertEquals(
+            TranslationResult.Translated("Un résumé français.", automatic = false),
+            SynopsisTranslationParser.parse("""{"original":"Un résumé français.","translated":"Un résumé français.","model":null}"""),
+        )
+        assertEquals(TranslationResult.Translated("Deux frères.", automatic = true), SynopsisTranslationParser.parse("""{"original":"x","translated":"Deux frères.","model":"m"}"""))
+    }
+
+    @Test
     fun `le HTML d'une traduction est retire`() {
-        val result = SynopsisTranslationParser.parse("""{"original":"x","translated":"Un <b>vœu</b>&amp; un prix.","model":null}""")
+        val result = SynopsisTranslationParser.parse("""{"original":"x","translated":"Un <b>vœu</b>&amp; un prix.","model":"m"}""")
         assertEquals(TranslationResult.Translated("Un vœu& un prix."), result)
     }
 
     @Test
     fun `une reponse sans traduction exploitable n'est jamais prise pour pas de synopsis`() {
         for (raw in listOf(
+            """{}""",
+            """{"error":{"message":"quota"}}""",
+            """{"translated":"Une traduction sans original."}""",
+            """{"original":1,"translated":"x"}""",
             """{"original":"x","translated":null}""",
             """{"original":"x","translated":"   "}""",
             """{"original":"x","translated":"<br>"}""",

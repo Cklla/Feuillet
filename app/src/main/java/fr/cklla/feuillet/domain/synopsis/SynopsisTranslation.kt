@@ -37,8 +37,11 @@ sealed interface SynopsisOutcome {
     /** Traduction enregistrée dans le livre : l'écran la lit comme n'importe quel résumé. */
     data object Stored : SynopsisOutcome
 
-    /** Traduction à afficher sans l'enregistrer (Google Books, ou enregistrement impossible). */
-    data class Shown(val text: String) : SynopsisOutcome
+    /**
+     * Traduction à afficher sans l'enregistrer (Google Books, ou enregistrement impossible).
+     * [translated] est faux quand la source était déjà en français : pas de mention « Traduit automatiquement ».
+     */
+    data class Shown(val text: String, val translated: Boolean = true) : SynopsisOutcome
 
     /** La source n'a pas de synopsis. */
     data object NoSynopsis : SynopsisOutcome
@@ -74,17 +77,20 @@ class TranslateSynopsisUseCase @Inject constructor(
         val persist = target.source == TranslationSource.MANGABAKA
         return when (result) {
             is TranslationResult.Translated ->
-                if (persist && save(book.copy(synopsis = result.text, synopsisSource = SynopsisSource.TRADUIT, synopsisFetchedAt = time.nowMillis()))) {
+                if (persist && save(book.id, result.text, SynopsisSource.TRADUIT)) {
                     SynopsisOutcome.Stored
                 } else {
-                    SynopsisOutcome.Shown(result.text)
+                    SynopsisOutcome.Shown(result.text, translated = result.automatic)
                 }
             TranslationResult.NoSynopsis -> {
-                if (persist) save(book.copy(synopsis = null, synopsisSource = SynopsisSource.AUCUN, synopsisFetchedAt = time.nowMillis()))
+                if (persist) save(book.id, null, SynopsisSource.AUCUN)
                 SynopsisOutcome.NoSynopsis
             }
         }
     }
 
-    private suspend fun save(book: Book): Boolean = books.updateBook(book) is Resource.Success
+    // Écriture du seul synopsis, après la traduction : le livre lu avant l'appel (qui peut durer une
+    // demi-minute) ne sert plus à rien, et le réécrire effacerait ce que l'utilisateur a modifié entre-temps.
+    private suspend fun save(bookId: String, synopsis: String?, source: SynopsisSource): Boolean =
+        books.updateSynopsis(bookId, synopsis, source, time.nowMillis()) is Resource.Success
 }

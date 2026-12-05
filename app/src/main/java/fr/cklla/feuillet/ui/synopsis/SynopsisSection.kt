@@ -61,7 +61,7 @@ fun SynopsisSection(
                 }
                 is SynopsisContent.Transient -> {
                     Text(text = content.text, style = FeuilletTextStyles.notesText, color = TextSecondary)
-                    Mention(R.string.synopsis_translated)
+                    if (content.translated) Mention(R.string.synopsis_translated)
                 }
                 SynopsisContent.Loading -> Text(text = stringResource(R.string.synopsis_loading), style = FeuilletTextStyles.notesText, color = TextMuted)
                 SynopsisContent.Failed -> Text(text = stringResource(R.string.synopsis_failed), style = FeuilletTextStyles.notesText, color = ErrorCoral)
