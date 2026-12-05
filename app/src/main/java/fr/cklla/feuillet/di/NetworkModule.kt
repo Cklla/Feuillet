@@ -7,12 +7,15 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import fr.cklla.feuillet.data.remote.bnf.BnfApi
 import fr.cklla.feuillet.data.remote.bnf.BnfCatalog
+import fr.cklla.feuillet.data.remote.googlebooks.GoogleBooksApi
+import fr.cklla.feuillet.data.remote.googlebooks.SupabaseGoogleBooksApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaCatalog
 import fr.cklla.feuillet.data.remote.mangabaka.RequestBudget
 import fr.cklla.feuillet.data.search.BookSearchRepositoryImpl
 import fr.cklla.feuillet.domain.repository.BookSearchRepository
 import fr.cklla.feuillet.domain.util.TimeSource
+import io.github.jan.supabase.SupabaseClient
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
@@ -64,9 +67,15 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideGoogleBooksApi(client: SupabaseClient): GoogleBooksApi =
+        SupabaseGoogleBooksApi(client, RequestBudget(now = SystemClock::elapsedRealtime))
+
+    @Provides
+    @Singleton
     fun provideBookSearchRepository(
         bnf: BnfCatalog,
         mangaBaka: MangaBakaCatalog,
+        googleBooks: GoogleBooksApi,
         time: TimeSource,
-    ): BookSearchRepository = BookSearchRepositoryImpl(bnf, mangaBaka, time)
+    ): BookSearchRepository = BookSearchRepositoryImpl(bnf, mangaBaka, googleBooks, time)
 }

@@ -2,11 +2,14 @@ package fr.cklla.feuillet.data.search
 
 import fr.cklla.feuillet.data.remote.bnf.BnfApi
 import fr.cklla.feuillet.data.remote.bnf.BnfCatalog
+import fr.cklla.feuillet.data.remote.googlebooks.GoogleBookHit
+import fr.cklla.feuillet.data.remote.googlebooks.GoogleBooksApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaCatalog
 import fr.cklla.feuillet.data.remote.mangabaka.RequestBudget
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.repository.SearchSource
+import fr.cklla.feuillet.domain.search.SearchResult
 import fr.cklla.feuillet.domain.util.TimeSource
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -34,8 +37,19 @@ class BookSearchRepositoryImplTest {
         }
     }
 
-    private fun repository(bnf: BnfApi, mb: MangaBakaApi) = BookSearchRepositoryImpl(
-        BnfCatalog(bnf), MangaBakaCatalog(mb, RequestBudget(now = { 0L })), TimeSource { 1_800_000_000_000L },
+    private class FakeGoogle(
+        var hits: (String) -> List<GoogleBookHit> = { emptyList() },
+    ) : GoogleBooksApi {
+        val calls = mutableListOf<String>()
+        override suspend fun search(query: String): List<GoogleBookHit> { calls += "q:$query"; return hits(query) }
+        override suspend fun byIsbn(isbn13: String): List<GoogleBookHit> { calls += "isbn:$isbn13"; return hits(isbn13) }
+    }
+
+    private fun hit(id: String, title: String, isbn13: String? = null, cover: String? = "https://books.google.com/c?id=$id") =
+        GoogleBookHit(id, title, listOf("Auteur"), "Éditeur", 2020, isbn13, cover)
+
+    private fun repository(bnf: BnfApi, mb: MangaBakaApi, google: GoogleBooksApi = FakeGoogle()) = BookSearchRepositoryImpl(
+        BnfCatalog(bnf), MangaBakaCatalog(mb, RequestBudget(now = { 0L })), google, TimeSource { 1_800_000_000_000L },
     )
 
     @Test
@@ -91,5 +105,82 @@ class BookSearchRepositoryImplTest {
         val mb = FakeMangaBaka { mbFixture("vide.json") }
         repository(FakeBnf { bnfFixture("vide.xml") }, mb).search("zzqxjwv introuvable")
         assertEquals(1, mb.queries.size)
+    }
+
+    @Test
+    fun `Google Books n'est pas interroge quand la BnF a des notices`() = runTest {
+        val google = FakeGoogle()
+        repository(FakeBnf { bnfFixture("ligne_verte.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).search("La ligne verte")
+        assertTrue(google.calls.isEmpty())
+    }
+
+    @Test
+    fun `une BnF sans resultat laisse Google Books proposer des romans`() = runTest {
+        val google = FakeGoogle { listOf(hit("g1", "Un livre récent", "9782070360024")) }
+        val outcome = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).search("Un livre récent")
+        val roman = outcome.results.single()
+        assertEquals(BookKind.ROMAN, roman.kind)
+        assertEquals("gb:g1", roman.key)
+        assertEquals("g1", roman.googleBooksId)
+        assertEquals("https://books.google.com/c?id=g1", roman.coverUrl)
+        assertEquals(listOf("q:Un livre récent"), google.calls)
+        assertTrue(outcome.unavailable.isEmpty())
+    }
+
+    @Test
+    fun `une BnF muette aussi, et un ISBN est cherche par ISBN`() = runTest {
+        val google = FakeGoogle { listOf(hit("g2", "Autre livre")) }
+        val outcome = repository(FakeBnf { throw IOException() }, FakeMangaBaka { mbFixture("vide.json") }, google).search("978-2-07-036002-4")
+        assertEquals(listOf("isbn:9782070360024"), google.calls)
+        assertEquals(setOf(SearchSource.BNF), outcome.unavailable)
+        assertEquals(1, outcome.results.size)
+    }
+
+    @Test
+    fun `un secours muet est signale sans faire echouer la recherche`() = runTest {
+        val google = FakeGoogle { throw IOException("quota") }
+        val outcome = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("punpun.json") }, google).search("Punpun")
+        assertTrue(SearchSource.GOOGLE_BOOKS in outcome.unavailable)
+        assertEquals("Bonne Nuit Punpun", outcome.results.single().title)
+    }
+
+    @Test
+    fun `les tomes de manga reconnus par MangaBaka ne reviennent pas du secours comme des romans`() = runTest {
+        val google = FakeGoogle { listOf(hit("m1", "Bonne nuit Punpun tome 1"), hit("m2", "Bonne nuit Punpun"), hit("r1", "Punpun et moi")) }
+        val outcome = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("punpun.json") }, google).search("Punpun")
+        assertEquals(listOf("mb:1357", "gb:r1"), outcome.results.map { it.key })
+    }
+
+    @Test
+    fun `la couverture d'un roman est cherchee par ISBN`() = runTest {
+        val google = FakeGoogle { listOf(hit("g3", "Shining", "9782253035596")) }
+        val roman = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Shining", isbn13 = "9782253035596")
+        val enriched = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google).withCover(roman)
+        assertEquals("https://books.google.com/c?id=g3", enriched.coverUrl)
+        assertEquals("g3", enriched.googleBooksId)
+        assertEquals(listOf("isbn:9782253035596"), google.calls)
+    }
+
+    @Test
+    fun `sans ISBN seule une couverture d'un livre de meme titre est acceptee`() = runTest {
+        val roman = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Shining", authors = listOf("Stephen King"))
+        val autre = FakeGoogle { listOf(hit("g4", "L'enfant lumière")) }
+        assertEquals(roman, repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, autre).withCover(roman))
+        val bon = FakeGoogle { listOf(hit("g5", "SHINING")) }
+        assertEquals("g5", repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, bon).withCover(roman).googleBooksId)
+        assertEquals(listOf("q:Shining Stephen King"), bon.calls)
+    }
+
+    @Test
+    fun `la couverture n'est pas redemandee ni pour un manga ni quand elle existe, et une panne laisse le roman intact`() = runTest {
+        val google = FakeGoogle { throw IOException("quota") }
+        val repo = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google)
+        val manga = SearchResult(key = "mb:1", kind = BookKind.MANGA, title = "Punpun")
+        val avecCouverture = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Shining", coverUrl = "https://exemple.test/c.jpg")
+        val enPanne = SearchResult(key = "bnf:y", kind = BookKind.ROMAN, title = "Shining", isbn13 = "9782253035596")
+        assertEquals(manga, repo.withCover(manga))
+        assertEquals(avecCouverture, repo.withCover(avecCouverture))
+        assertEquals(enPanne, repo.withCover(enPanne))
+        assertEquals(listOf("isbn:9782253035596"), google.calls)
     }
 }
