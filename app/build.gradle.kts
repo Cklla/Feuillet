@@ -4,6 +4,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.androidx.room)
@@ -43,6 +44,11 @@ android {
             "String",
             "SUPABASE_PUBLISHABLE_KEY",
             "\"${localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")}\"",
+        )
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"${localProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "")}\"",
         )
     }
 
@@ -88,6 +94,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
 
     // Persistance locale (cache hors ligne)
     implementation(libs.androidx.room.runtime)
@@ -97,6 +104,25 @@ dependencies {
     // Injection de dépendances
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    // Envoi des écritures en attente (survit à un processus tué, attend le réseau)
+    implementation(libs.androidx.work.runtime.ktx)
+
+    // Serveur : PostgREST pour les lectures et écritures, Realtime pour le signal de changement
+    implementation(platform(libs.supabase.bom))
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.androidx.hilt.navigation.compose)
+
+    // Connexion Google : sélecteur de compte système, puis échange du jeton contre une session Supabase
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     // Réseau : recherche dans les catalogues de livres (le suivi lui-même vit dans Room et Supabase).
     implementation(libs.retrofit.core)
