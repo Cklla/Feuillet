@@ -57,7 +57,9 @@ interface BookRepository {
 
     /**
      * Nombre de tomes parus d'une série de manga (1 à [MAX_VOLUME_COUNT]), ou `null` pour l'effacer.
-     * Refusé pour un roman : le serveur n'accepte un nombre de tomes que pour un manga.
+     * Refusé pour un roman : le serveur n'accepte un nombre de tomes que pour un manga. Le statut n'est
+     * jamais recalculé : un tome qui paraît ne relance pas une série lue, c'est au lecteur de la repasser
+     * En cours quand il l'achète (il peut aussi avoir décidé d'arrêter la série).
      */
     suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit>
 

@@ -348,7 +348,7 @@ class FicheLivreViewModelTest {
     }
 
     @Test
-    fun `changer le nombre de tomes ne reecrit que cette colonne puis recalcule le statut`() = runTest(dispatcher) {
+    fun `changer le nombre de tomes n'ecrit que cette colonne et laisse le statut`() = runTest(dispatcher) {
         repo.library.value = listOf(manga.copy(status = ReadStatus.LU))
         volumeRepo.read.value = mapOf("b1" to setOf(1, 2, 3))
         val vm = viewModel()
@@ -356,8 +356,23 @@ class FicheLivreViewModelTest {
         vm.onVolumeCountChanged(4)
         runCurrent()
 
-        assertEquals(listOf("setVolumeCount(b1, 4)", "setStatus(b1, EN_COURS)"), repo.calls)
+        assertEquals(listOf("setVolumeCount(b1, 4)"), repo.calls)
         assertEquals(4, vm.uiState.value.book?.volumeCount)
+        assertEquals(ReadStatus.LU, vm.uiState.value.book?.status)
+    }
+
+    @Test
+    fun `effacer ou baisser le nombre de tomes laisse aussi le statut`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(status = ReadStatus.EN_COURS, volumeCount = 5))
+        volumeRepo.read.value = mapOf("b1" to setOf(1, 2, 3))
+        val vm = viewModel()
+
+        vm.onVolumeCountChanged(3)
+        vm.onVolumeCountChanged(null)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeCount(b1, 3)", "setVolumeCount(b1, null)"), repo.calls)
+        assertEquals(ReadStatus.EN_COURS, vm.uiState.value.book?.status)
     }
 
     @Test

@@ -146,42 +146,4 @@ class SetVolumeReadUseCaseTest {
         assertTrue(useCase("absent", 1, read = true) is Resource.Error)
         assertTrue(volumes.calls.isEmpty())
     }
-
-    @Test
-    fun `un nouveau tome paru repasse un livre Lu a En cours`() = runTest {
-        val (books, _, useCase) = fixtures(manga(ReadStatus.LU, volumeCount = 3), read = mapOf("m" to setOf(1, 2, 3)))
-
-        useCase.setVolumeCount("m", 4)
-
-        assertEquals(4, books.library.value.first().volumeCount)
-        assertEquals(ReadStatus.EN_COURS, books.statusOf("m"))
-    }
-
-    @Test
-    fun `baisser le nombre de tomes sous le dernier lu fait passer a Lu`() = runTest {
-        val (books, _, useCase) = fixtures(manga(ReadStatus.EN_COURS, volumeCount = 5), read = mapOf("m" to setOf(1, 2, 3)))
-
-        useCase.setVolumeCount("m", 3)
-
-        assertEquals(ReadStatus.LU, books.statusOf("m"))
-    }
-
-    @Test
-    fun `effacer le nombre de tomes laisse le statut`() = runTest {
-        val (books, _, useCase) = fixtures(manga(ReadStatus.LU, volumeCount = 3), read = mapOf("m" to setOf(1, 2, 3)))
-
-        useCase.setVolumeCount("m", null)
-
-        assertEquals(null, books.library.value.first().volumeCount)
-        assertEquals(ReadStatus.LU, books.statusOf("m"))
-    }
-
-    @Test
-    fun `fixer le nombre de tomes d'une serie sans lecture ne change pas le statut`() = runTest {
-        val (books, _, useCase) = fixtures(manga(ReadStatus.A_LIRE, volumeCount = null))
-
-        useCase.setVolumeCount("m", 10)
-
-        assertEquals(ReadStatus.A_LIRE, books.statusOf("m"))
-    }
 }

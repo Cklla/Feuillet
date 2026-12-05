@@ -48,20 +48,10 @@ class SetVolumeReadUseCase @Inject constructor(
         volumes.markVolumesRead(bookId, (1..count).toSet())
     }
 
-    /**
-     * Enregistre le nombre de tomes parus, puis recalcule le statut : un livre Lu à qui un tome vient de
-     * paraître repasse En cours, et un livre dont tous les tomes parus sont lus passe Lu. Rien ne change
-     * tant qu'aucun tome n'est lu.
-     */
-    suspend fun setVolumeCount(bookId: String, count: Int?): Resource<Unit> =
-        apply(bookId, read = true, onlyIfVolumesRead = true) { books.setVolumeCount(bookId, count) }
-
-    // [read] est le sens du changement pour le statut (coché ou non). [onlyIfVolumesRead] : ne rien
-    // recalculer tant qu'aucun tome n'est lu (changer le nombre de tomes d'une série sans lecture).
+    // [read] est le sens du changement pour le statut (coché ou non).
     private suspend fun apply(
         bookId: String,
         read: Boolean,
-        onlyIfVolumesRead: Boolean = false,
         write: suspend (Book) -> Resource<Unit>,
     ): Resource<Unit> = withContext(NonCancellable) {
         locks.getOrPut(bookId) { Mutex() }.withLock {
@@ -70,10 +60,8 @@ class SetVolumeReadUseCase @Inject constructor(
             val written = write(book)
             if (written is Resource.Error) return@withLock written
 
-            // Relecture : le nombre de tomes a pu changer à l'écriture.
             val current = books.observeBookById(bookId).first() ?: return@withLock Resource.Success(Unit)
             val readVolumes = volumes.observeReadVolumes(bookId).first()
-            if (onlyIfVolumesRead && readVolumes.none { it >= 1 }) return@withLock Resource.Success(Unit)
             val next = computeNextVolume(current.volumeCount, readVolumes)
             val status = statusAfterVolumeChange(current.status, read, next)
             if (status == current.status) Resource.Success(Unit) else books.setStatus(bookId, status)

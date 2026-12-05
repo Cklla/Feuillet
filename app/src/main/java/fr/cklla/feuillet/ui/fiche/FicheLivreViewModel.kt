@@ -142,8 +142,8 @@ class FicheLivreViewModel @Inject constructor(
 
     fun onMarkAllVolumesRead() = write { setVolumeRead.markAllRead(bookId) }
 
-    /** Nombre de tomes parus ; `null` pour dire qu'il est inconnu. */
-    fun onVolumeCountChanged(count: Int?) = write { setVolumeRead.setVolumeCount(bookId, count) }
+    /** Nombre de tomes parus ; `null` pour dire qu'il est inconnu. Ne change jamais le statut. */
+    fun onVolumeCountChanged(count: Int?) = write { books.setVolumeCount(bookId, count) }
 
     // Coupé à la saisie, sous les yeux de l'utilisateur, plutôt qu'à l'envoi où la fin disparaîtrait sans qu'il le voie.
     fun onNotesChanged(text: String) {
