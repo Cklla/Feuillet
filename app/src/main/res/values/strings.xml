@@ -37,4 +37,12 @@
     <string name="compte_kicker">ton espace</string>
     <string name="compte_title">Compte</string>
     <string name="compte_empty_message">Les réglages du compte arrivent bientôt.</string>
+
+    <!-- Connexion -->
+    <string name="login_kicker">bienvenue</string>
+    <string name="login_title">Feuillet</string>
+    <string name="login_subtitle">Connecte-toi avec Google pour retrouver ta bibliothèque sur tous tes appareils.</string>
+    <string name="login_google_button">Continuer avec Google</string>
+    <string name="login_cancelled">Connexion annulée.</string>
+    <string name="login_failed">Impossible de se connecter avec Google.\n(%1$s)</string>
 </resources>

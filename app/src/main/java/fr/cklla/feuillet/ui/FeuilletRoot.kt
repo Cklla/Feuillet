@@ -1,16 +1,25 @@
 package fr.cklla.feuillet.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import fr.cklla.feuillet.domain.model.AuthState
 import fr.cklla.feuillet.ui.bibliotheque.BibliothequeScreen
 import fr.cklla.feuillet.ui.components.BottomNavBar
 import fr.cklla.feuillet.ui.compte.CompteScreen
+import fr.cklla.feuillet.ui.login.AuthGateViewModel
+import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
 import fr.cklla.feuillet.ui.navigation.route
 import fr.cklla.feuillet.ui.recherche.RechercheScreen
@@ -20,9 +29,26 @@ import fr.cklla.feuillet.ui.theme.BackgroundDark
  * Racine de l'interface : graphe de navigation et barre basse. Les 3 onglets sont des
  * destinations de premier niveau, dont l'état est conservé d'un onglet à l'autre
  * (`saveState` / `restoreState`).
+ *
+ * La connexion Google est obligatoire : tant que personne n'est connecté, [LoginScreen] remplace
+ * toute la navigation. Le temps que la session enregistrée se charge, rien n'est affiché (ni écran
+ * de connexion, l'utilisateur est peut-être déjà connecté, ni application).
  */
 @Composable
-fun FeuilletRoot() {
+fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
+    val authState by authGateViewModel.authState.collectAsStateWithLifecycle()
+    when (authState) {
+        AuthState.Initializing -> {
+            Box(Modifier.fillMaxSize().background(BackgroundDark))
+            return
+        }
+        AuthState.SignedOut -> {
+            LoginScreen()
+            return
+        }
+        is AuthState.SignedIn -> Unit
+    }
+
     val navController = rememberNavController()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val selectedTab = AppTab.entries.find { it.route == currentRoute }

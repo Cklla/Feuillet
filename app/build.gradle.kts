@@ -45,6 +45,11 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"${localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")}\"",
         )
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"${localProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "")}\"",
+        )
     }
 
     buildTypes {
@@ -111,6 +116,13 @@ dependencies {
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.androidx.hilt.navigation.compose)
+
+    // Connexion Google : sélecteur de compte système, puis échange du jeton contre une session Supabase
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     // Réseau : recherche dans les catalogues de livres (le suivi lui-même vit dans Room et Supabase).
     implementation(libs.retrofit.core)
