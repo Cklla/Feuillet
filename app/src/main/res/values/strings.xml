@@ -57,6 +57,34 @@
     <string name="fiche_remove_confirm">Retirer</string>
     <string name="fiche_cancel">Annuler</string>
 
+    <!-- Tomes d'une série de manga -->
+    <string name="fiche_volumes_label">Tomes</string>
+    <plurals name="fiche_volumes_progress">
+        <item quantity="one">%1$d tome lu sur %2$d</item>
+        <item quantity="many">%1$d tomes lus sur %2$d</item>
+        <item quantity="other">%1$d tomes lus sur %2$d</item>
+    </plurals>
+    <plurals name="fiche_volumes_progress_unknown">
+        <item quantity="one">%1$d tome lu</item>
+        <item quantity="many">%1$d tomes lus</item>
+        <item quantity="other">%1$d tomes lus</item>
+    </plurals>
+    <string name="fiche_volumes_next">Prochain tome : %1$d</string>
+    <string name="fiche_volumes_completed">Tous les tomes parus sont lus</string>
+    <string name="fiche_volumes_count_known">%1$d tomes parus</string>
+    <string name="fiche_volumes_count_unknown">Nombre de tomes parus inconnu</string>
+    <string name="fiche_volumes_count_edit">Modifier</string>
+    <string name="fiche_volumes_count_define">Définir</string>
+    <string name="fiche_volumes_mark_all">Tout cocher</string>
+    <string name="fiche_volume_description">Tome %1$d</string>
+    <string name="fiche_volume_count_title">Nombre de tomes parus</string>
+    <string name="fiche_volume_count_hint">Laisse vide si tu ne le connais pas.</string>
+    <string name="fiche_volume_count_field">Nombre de tomes</string>
+    <string name="fiche_volume_count_save">Enregistrer</string>
+    <string name="book_card_next_volume">Prochain tome : %1$d</string>
+    <string name="book_card_read_next_description">Marquer le tome %1$d comme lu</string>
+    <string name="book_card_read_next_label">+1</string>
+
     <!-- Recherche -->
     <string name="recherche_kicker">catalogues français</string>
     <string name="recherche_title">Rechercher</string>

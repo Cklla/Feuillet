@@ -4,7 +4,9 @@ import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.util.TimeSource
+import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.testing.FakeBookRepository
+import fr.cklla.feuillet.testing.FakeVolumeRepository
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,8 @@ class BibliothequeViewModelTest {
     private val punpun = Book(id = "2", kind = BookKind.MANGA, title = "Punpun", status = ReadStatus.EN_COURS)
     private val ligne = Book(id = "3", kind = BookKind.ROMAN, title = "La Ligne verte", status = ReadStatus.LU, finishedAt = in2024)
     private val library = MutableStateFlow(listOf(dune, punpun, ligne))
+    private val bookRepo = FakeBookRepository(library)
+    private val volumeRepo = FakeVolumeRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -44,7 +48,7 @@ class BibliothequeViewModelTest {
             override fun nowMillis() = in2024
             override val zone: ZoneId = ZoneOffset.UTC
         }
-        val vm = BibliothequeViewModel(FakeBookRepository(library), timeSource)
+        val vm = BibliothequeViewModel(bookRepo, volumeRepo, SetVolumeReadUseCase(bookRepo, volumeRepo), timeSource)
         backgroundScope.launch(dispatcher) { vm.uiState.collect { } }
         return vm
     }
@@ -108,5 +112,45 @@ class BibliothequeViewModelTest {
 
         assertEquals(emptyList<Book>(), vm.uiState.value.visibleBooks)
         assertEquals(3, vm.uiState.value.filterCounts[BibliothequeFilter.LU])
+    }
+
+    @Test
+    fun `un manga en cours expose son prochain tome`() = runTest(dispatcher) {
+        val vm = viewModel()
+        volumeRepo.read.value = mapOf("2" to setOf(1, 2))
+
+        assertEquals(mapOf("2" to 3), vm.uiState.value.nextVolumes)
+    }
+
+    @Test
+    fun `le plus un lit le tome affiche et avance au suivant`() = runTest(dispatcher) {
+        val vm = viewModel()
+        volumeRepo.read.value = mapOf("2" to setOf(1))
+
+        vm.onReadNextVolume("2")
+
+        assertEquals(listOf("setVolumeRead(2, 2, true)"), volumeRepo.calls)
+        assertEquals(mapOf("2" to 3), vm.uiState.value.nextVolumes)
+    }
+
+    @Test
+    fun `le plus un sur un livre sans prochain tome n'ecrit rien`() = runTest(dispatcher) {
+        val vm = viewModel()
+
+        vm.onReadNextVolume("1")
+
+        assertEquals(emptyList<String>(), volumeRepo.calls)
+    }
+
+    @Test
+    fun `le plus un sur le dernier tome paru passe le manga a Lu et retire la proposition`() = runTest(dispatcher) {
+        library.value = listOf(dune, punpun.copy(volumeCount = 2), ligne)
+        val vm = viewModel()
+        volumeRepo.read.value = mapOf("2" to setOf(1))
+
+        vm.onReadNextVolume("2")
+
+        assertEquals(ReadStatus.LU, vm.uiState.value.visibleBooks.first { it.id == "2" }.status)
+        assertEquals(emptyMap<String, Int>(), vm.uiState.value.nextVolumes)
     }
 }

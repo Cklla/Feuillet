@@ -261,6 +261,40 @@ class BookRepositoryImplTest {
     }
 
     @Test
+    fun `setVolumeCount enregistre le nombre de tomes et n'envoie que cette colonne`() = runTest {
+        val id = add(Book(kind = BookKind.MANGA, title = "Série", status = ReadStatus.EN_COURS))
+
+        repository.setVolumeCount(id, 12)
+
+        assertEquals(12, repository.observeBookById(id).first()!!.volumeCount)
+        assertEquals(setOf("volume_count"), outbox.pending.last().changedColumns())
+    }
+
+    @Test
+    fun `setVolumeCount null efface le nombre de tomes cote serveur aussi`() = runTest {
+        val id = add(Book(kind = BookKind.MANGA, title = "Série", status = ReadStatus.EN_COURS, volumeCount = 5))
+
+        repository.setVolumeCount(id, null)
+
+        assertNull(repository.observeBookById(id).first()!!.volumeCount)
+        assertEquals(setOf("volume_count"), outbox.pending.last().changedColumns())
+    }
+
+    @Test
+    fun `setVolumeCount refuse un nombre hors borne ou un roman sans rien mettre en file`() = runTest {
+        val manga = add(Book(kind = BookKind.MANGA, title = "Série", status = ReadStatus.EN_COURS))
+        val roman = add(roman())
+        val queued = outbox.pending.size
+
+        assertTrue(repository.setVolumeCount(manga, 0) is Resource.Error)
+        assertTrue(repository.setVolumeCount(manga, 10_000) is Resource.Error)
+        assertTrue(repository.setVolumeCount(roman, 3) is Resource.Error)
+
+        assertEquals(queued, outbox.pending.size)
+        assertNull(repository.observeBookById(manga).first()!!.volumeCount)
+    }
+
+    @Test
     fun `deleteBook retire le livre et ne laisse que la suppression en file`() = runTest {
         val id = add(roman())
 

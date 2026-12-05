@@ -58,6 +58,7 @@ fun BibliothequeScreen(
         onYearSelected = viewModel::onYearSelected,
         onKindSelected = viewModel::onKindSelected,
         onBookClick = onBookClick,
+        onReadNextVolume = viewModel::onReadNextVolume,
         modifier = modifier,
     )
 }
@@ -69,6 +70,7 @@ private fun BibliothequeContent(
     onYearSelected: (Int?) -> Unit,
     onKindSelected: (BookKind?) -> Unit,
     onBookClick: (String) -> Unit,
+    onReadNextVolume: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().background(BackgroundDark)) {
@@ -105,6 +107,8 @@ private fun BibliothequeContent(
                         status = book.status,
                         coverUrl = book.coverUrl,
                         onClick = { onBookClick(book.id) },
+                        nextVolume = uiState.nextVolumes[book.id],
+                        onReadNext = { onReadNextVolume(book.id) },
                     )
                 }
             }
@@ -177,6 +181,7 @@ private fun BibliothequeContentPreview() {
             onYearSelected = {},
             onKindSelected = {},
             onBookClick = {},
+            onReadNextVolume = {},
         )
     }
 }

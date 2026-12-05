@@ -1,6 +1,7 @@
 package fr.cklla.feuillet.domain.repository
 
 import fr.cklla.feuillet.domain.model.Book
+import fr.cklla.feuillet.domain.model.MAX_VOLUME_COUNT
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
@@ -53,6 +54,12 @@ interface BookRepository {
     suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit>
 
     suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit>
+
+    /**
+     * Nombre de tomes parus d'une série de manga (1 à [MAX_VOLUME_COUNT]), ou `null` pour l'effacer.
+     * Refusé pour un roman : le serveur n'accepte un nombre de tomes que pour un manga.
+     */
+    suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit>
 
     /**
      * Enregistre le synopsis d'un livre, et rien d'autre. La ligne est relue au moment de l'écriture, sous

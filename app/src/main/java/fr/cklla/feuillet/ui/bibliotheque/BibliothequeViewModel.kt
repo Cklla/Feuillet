@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.repository.BookRepository
+import fr.cklla.feuillet.domain.repository.VolumeRepository
+import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.domain.util.TimeSource
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,10 +14,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class BibliothequeViewModel @Inject constructor(
     bookRepository: BookRepository,
+    volumeRepository: VolumeRepository,
+    private val setVolumeRead: SetVolumeReadUseCase,
     private val timeSource: TimeSource,
 ) : ViewModel() {
 
@@ -28,7 +33,8 @@ class BibliothequeViewModel @Inject constructor(
         selectedFilter,
         selectedYear,
         selectedKind,
-    ) { books, filter, year, kind ->
+        volumeRepository.observeAllReadVolumes(),
+    ) { books, filter, year, kind, readVolumes ->
         val zone = timeSource.zone
         BibliothequeUiState(
             isLoading = false,
@@ -38,12 +44,19 @@ class BibliothequeViewModel @Inject constructor(
             availableYears = availableFinishedYears(books, filter, zone),
             selectedYear = year,
             selectedKind = kind,
+            nextVolumes = nextVolumes(books, readVolumes),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = BibliothequeUiState(),
     )
+
+    /** « +1 » d'une carte : marque lu le prochain tome affiché (l'écriture et le statut passent par le cas d'usage). */
+    fun onReadNextVolume(bookId: String) {
+        val volume = uiState.value.nextVolumes[bookId] ?: return
+        viewModelScope.launch { setVolumeRead(bookId, volume, read = true) }
+    }
 
     fun onFilterSelected(filter: BibliothequeFilter) {
         selectedFilter.value = filter
