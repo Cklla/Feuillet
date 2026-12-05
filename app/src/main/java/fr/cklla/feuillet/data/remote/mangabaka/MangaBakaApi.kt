@@ -10,7 +10,8 @@ interface MangaBakaApi {
     @GET("v2/series/search")
     suspend fun search(
         @Query("q") query: String,
-        @Query("type") type: String,
+        /** Types demandés ; un paramètre répété par valeur (`type=manga&type=manhwa`). */
+        @Query("type") types: List<String>,
         @Query("limit") limit: Int,
     ): ResponseBody
 }

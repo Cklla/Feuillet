@@ -45,6 +45,18 @@ class MangaBakaParserTest {
     }
 
     @Test
+    fun `les manhwa et manhua sont des series de manga, les romans et autres types non`() {
+        val json = """{"data":[
+            {"id":1,"type":"manhwa","state":"active","titles":[{"language":"en","title":"Un manhwa"}]},
+            {"id":2,"type":"manhua","state":"active","titles":[{"language":"en","title":"Un manhua"}]},
+            {"id":3,"type":"novel","state":"active","titles":[{"language":"en","title":"Un roman"}]},
+            {"id":4,"type":"oel","state":"active","titles":[{"language":"en","title":"Un autre"}]},
+            {"id":5,"state":"active","titles":[{"language":"en","title":"Sans type"}]}
+        ]}"""
+        assertEquals(listOf(1L, 2L), MangaBakaParser.parse(json).map { it.id })
+    }
+
+    @Test
     fun `une recherche sans resultat donne une liste vide`() {
         assertTrue(MangaBakaParser.parse(body("vide.json")).isEmpty())
     }

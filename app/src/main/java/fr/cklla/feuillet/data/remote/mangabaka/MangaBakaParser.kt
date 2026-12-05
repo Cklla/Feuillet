@@ -16,9 +16,16 @@ class MangaBakaParseException(message: String, cause: Throwable? = null) : Excep
 /**
  * Lecture de `GET /v2/series/search`. Chaque série est décodée à part : une entrée mal formée est
  * ignorée sans faire perdre les autres. Les séries fusionnées dans une autre, inactives ou qui ne
- * sont pas des manga (romans, dont les light novels que l'application ne gère pas) sont écartées.
+ * sont pas des séries de manga (romans, dont les light novels que l'application ne gère pas) sont écartées.
  */
 object MangaBakaParser {
+
+    /**
+     * Types de séries suivis comme des manga : des séries à tomes, qu'elles soient japonaises, coréennes
+     * ou chinoises. Les romans (`novel`, dont les light novels) restent exclus ; pour les accepter un
+     * jour, il suffit d'ajouter leur type ici (le mot est repris tel quel dans la requête).
+     */
+    val MANGA_TYPES: List<String> = listOf("manga", "manhwa", "manhua")
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 
@@ -67,7 +74,7 @@ object MangaBakaParser {
     }
 
     private fun toSeries(s: Series): MangaBakaSeries? {
-        if (s.type != "manga" || s.mergedWith != null || (s.state != null && s.state != "active")) return null
+        if (s.type !in MANGA_TYPES || s.mergedWith != null || (s.state != null && s.state != "active")) return null
         val titles = s.titles.mapNotNull { t -> cleanSourceText(t.title)?.let { text -> t to text } }
         if (titles.isEmpty()) return null
         val french = titles.firstOrNull { (t, _) -> t.language == "fr" }?.second

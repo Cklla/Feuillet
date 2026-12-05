@@ -31,7 +31,7 @@ class BookSearchRepositoryImplTest {
 
     private class FakeMangaBaka(val answer: (String) -> String) : MangaBakaApi {
         val queries = mutableListOf<String>()
-        override suspend fun search(query: String, type: String, limit: Int): ResponseBody {
+        override suspend fun search(query: String, types: List<String>, limit: Int): ResponseBody {
             queries += query
             return answer(query).toResponseBody("application/json".toMediaType())
         }

@@ -7,7 +7,7 @@ import java.io.IOException
 /** Le plafond de requêtes est atteint, ou MangaBaka a demandé de patienter : rien n'a été envoyé (ou plus rien ne doit l'être). */
 class MangaBakaRateLimitedException : IOException("Limite de requêtes MangaBaka")
 
-/** Recherche de séries de manga. Seuls les manga sont demandés : les romans viennent des catalogues français. */
+/** Recherche de séries de manga, manhwa et manhua. Seuls ces types sont demandés : les romans viennent des catalogues français. */
 class MangaBakaCatalog(
     private val api: MangaBakaApi,
     private val budget: RequestBudget,
@@ -17,7 +17,7 @@ class MangaBakaCatalog(
         if (text.length < 2) return emptyList()
         if (!budget.tryAcquire()) throw MangaBakaRateLimitedException()
         val body = try {
-            api.search(query = text, type = "manga", limit = LIMIT)
+            api.search(query = text, types = MangaBakaParser.MANGA_TYPES, limit = LIMIT)
         } catch (e: HttpException) {
             if (e.code() == 429) {
                 val seconds = e.response()?.headers()?.get("Retry-After")?.toLongOrNull() ?: DEFAULT_RETRY_SECONDS

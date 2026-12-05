@@ -15,10 +15,10 @@ class MangaBakaCatalogTest {
 
     private class FakeApi(var answer: () -> ResponseBody) : MangaBakaApi {
         var calls = 0
-        var lastType: String? = null
-        override suspend fun search(query: String, type: String, limit: Int): ResponseBody {
+        var lastTypes: List<String>? = null
+        override suspend fun search(query: String, types: List<String>, limit: Int): ResponseBody {
             calls++
-            lastType = type
+            lastTypes = types
             return answer()
         }
     }
@@ -28,10 +28,10 @@ class MangaBakaCatalogTest {
         checkNotNull(javaClass.getResource("/mangabaka/$name")).readText().toResponseBody("application/json".toMediaType())
 
     @Test
-    fun `seuls les manga sont demandes et la reponse est lue`() = runTest {
+    fun `seuls les manga, manhwa et manhua sont demandes et la reponse est lue`() = runTest {
         val api = FakeApi { fixture("punpun.json") }
         val series = MangaBakaCatalog(api, RequestBudget(now = { now })).search("Bonne nuit Punpun")
-        assertEquals("manga", api.lastType)
+        assertEquals(listOf("manga", "manhwa", "manhua"), api.lastTypes)
         assertEquals(1357L, series.single().id)
     }
 
