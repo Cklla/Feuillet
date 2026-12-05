@@ -31,8 +31,11 @@ data class SynopsisUiState(
 
 /** Ce que la section affiche, une fois déroulée. */
 sealed interface SynopsisContent {
-    /** Résumé enregistré dans le livre ; [translated] pour la mention « Traduit automatiquement ». */
-    data class Stored(val text: String, val translated: Boolean) : SynopsisContent
+    /**
+     * Résumé enregistré dans le livre ; [translated] pour la mention « Traduit automatiquement ».
+     * [editorFetchedAt] : date de récupération du résumé de la BnF, à mentionner avec sa source.
+     */
+    data class Stored(val text: String, val translated: Boolean, val editorFetchedAt: Long? = null) : SynopsisContent
     data class Transient(val text: String, val translated: Boolean) : SynopsisContent
     data object Loading : SynopsisContent
     data object Failed : SynopsisContent
@@ -40,7 +43,11 @@ sealed interface SynopsisContent {
 }
 
 fun synopsisContent(book: Book, state: SynopsisUiState): SynopsisContent = when {
-    book.synopsis != null -> SynopsisContent.Stored(book.synopsis, translated = book.synopsisSource == SynopsisSource.TRADUIT)
+    book.synopsis != null -> SynopsisContent.Stored(
+        text = book.synopsis,
+        translated = book.synopsisSource == SynopsisSource.TRADUIT,
+        editorFetchedAt = book.synopsisFetchedAt.takeIf { book.synopsisSource == SynopsisSource.EDITEUR },
+    )
     state.translatedText != null -> SynopsisContent.Transient(state.translatedText, state.translatedAutomatically)
     state.loading -> SynopsisContent.Loading
     state.failed -> SynopsisContent.Failed

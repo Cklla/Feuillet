@@ -11,14 +11,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import fr.cklla.feuillet.domain.model.AuthState
 import fr.cklla.feuillet.ui.bibliotheque.BibliothequeScreen
 import fr.cklla.feuillet.ui.components.BottomNavBar
 import fr.cklla.feuillet.ui.compte.CompteScreen
+import fr.cklla.feuillet.ui.fiche.FicheLivreScreen
 import fr.cklla.feuillet.ui.login.AuthGateViewModel
 import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
@@ -78,7 +81,15 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
             startDestination = FeuilletDestinations.BIBLIOTHEQUE,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(FeuilletDestinations.BIBLIOTHEQUE) { BibliothequeScreen() }
+            composable(FeuilletDestinations.BIBLIOTHEQUE) {
+                BibliothequeScreen(onBookClick = { id -> navController.navigate(FeuilletDestinations.livre(id)) })
+            }
+            composable(
+                route = FeuilletDestinations.LIVRE,
+                arguments = listOf(navArgument(FeuilletDestinations.LIVRE_ARG_ID) { type = NavType.StringType }),
+            ) {
+                FicheLivreScreen(onBack = { navController.popBackStack() })
+            }
             composable(FeuilletDestinations.RECHERCHE) {
                 val viewModel: RechercheViewModel = hiltViewModel()
                 RechercheScreen(

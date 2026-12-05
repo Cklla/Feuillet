@@ -1,6 +1,7 @@
 package fr.cklla.feuillet.domain.repository
 
 import fr.cklla.feuillet.domain.model.Book
+import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
 import fr.cklla.feuillet.domain.model.SynopsisSource
@@ -30,6 +31,28 @@ interface BookRepository {
 
     /** Met à jour un livre existant ; la date de fin suit les changements de statut. */
     suspend fun updateBook(book: Book): Resource<Unit>
+
+    /**
+     * Modifications ciblées : chacune relit le livre au moment de l'écriture, sous le verrou d'écriture,
+     * et n'envoie que sa propre colonne. Un écran n'a donc jamais à renvoyer une copie entière du livre,
+     * qui remettrait à leur ancienne valeur les champs modifiés entre-temps.
+     *
+     * [setStatus] fixe aussi la date de fin : posée à l'entrée dans Lu ou Abandonné, conservée de l'un à
+     * l'autre, effacée à la sortie.
+     */
+    suspend fun setStatus(id: String, status: ReadStatus): Resource<Unit>
+
+    /** Classe un livre lu ou abandonné dans l'année [year] (refusée si future ou trop ancienne). */
+    suspend fun setFinishedYear(id: String, year: Int): Resource<Unit>
+
+    /** Note de 1 à 5, ou `null` pour l'effacer. */
+    suspend fun setRating(id: String, rating: Int?): Resource<Unit>
+
+    suspend fun setNotes(id: String, notes: String): Resource<Unit>
+
+    suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit>
+
+    suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit>
 
     /**
      * Enregistre le synopsis d'un livre, et rien d'autre. La ligne est relue au moment de l'écriture, sous

@@ -19,6 +19,10 @@ import fr.cklla.feuillet.data.sync.enqueueSagaUpdate
 import fr.cklla.feuillet.di.ApplicationScope
 import fr.cklla.feuillet.domain.model.AuthUser
 import fr.cklla.feuillet.domain.model.Book
+import fr.cklla.feuillet.domain.model.MAX_RATING
+import fr.cklla.feuillet.domain.model.MIN_RATING
+import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
+import fr.cklla.feuillet.domain.model.takeWithinLimit
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
@@ -26,6 +30,7 @@ import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.AuthRepository
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.util.TimeSource
+import fr.cklla.feuillet.domain.util.finishedAtForYear
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -158,6 +163,9 @@ class BookRepositoryImpl @Inject constructor(
         source: SynopsisSource,
         fetchedAt: Long,
     ): Resource<Unit> = runCatching {
+        // Le serveur refuse un texte sans origine de texte, ou une absence de texte avec une autre origine
+        // que AUCUN : mieux vaut refuser ici que laisser en local une ligne que le serveur rejetterait.
+        require(!synopsis.isNullOrBlank() == (source != SynopsisSource.AUCUN)) { "Résumé et origine incohérents" }
         var written = false
         writeMutex.withLock {
             transactions.run {
@@ -176,20 +184,72 @@ class BookRepositoryImpl @Inject constructor(
         onFailure = { Resource.Error("Impossible d'enregistrer le résumé.", it) },
     )
 
+    // Modifie une seule partie d'un livre à partir de son état courant dans Room, sous le verrou
+    // d'écriture : l'écran n'envoie que ce qu'il change (un statut, une note…), jamais une copie
+    // entière qui remettrait à leur ancienne valeur les colonnes modifiées entre-temps, ici ou par un
+    // autre appareil. [change] renvoie `null` quand il n'y a rien à écrire ; une exception annule tout.
+    private suspend fun mutateBook(id: String, failure: String, change: (Book) -> Book?): Resource<Unit> = runCatching {
+        var written = false
+        writeMutex.withLock {
+            transactions.run {
+                val before = bookDao.getByIdOnce(id)?.toDomainOrNull() ?: error("Livre introuvable ou illisible")
+                val updated = change(before)?.takeIf { it != before } ?: return@run
+                bookDao.update(updated.toEntity())
+                outboxDao.enqueueBookUpdate(id, changedBookColumns(before, updated))
+                written = true
+            }
+        }
+        if (written) outboxScheduler.requestFlush()
+    }.fold(
+        onSuccess = { Resource.Success(Unit) },
+        onFailure = { Resource.Error(failure, it) },
+    )
+
+    override suspend fun setStatus(id: String, status: ReadStatus): Resource<Unit> =
+        mutateBook(id, "Impossible de changer le statut de ce livre.") { before ->
+            before.copy(status = status, finishedAt = resolveFinishedAt(before.status, before.finishedAt, status))
+        }
+
+    override suspend fun setFinishedYear(id: String, year: Int): Resource<Unit> =
+        mutateBook(id, "Impossible de changer l'année de ce livre.") { before ->
+            check(before.status in FINISHED_STATUSES) { "Pas d'année pour un livre ni lu ni abandonné" }
+            val finishedAt = finishedAtForYear(year, before.finishedAt, timeSource) ?: error("Année refusée")
+            before.copy(finishedAt = finishedAt)
+        }
+
+    override suspend fun setRating(id: String, rating: Int?): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer la note de ce livre.") { before ->
+            require(rating == null || rating in MIN_RATING..MAX_RATING) { "Note hors borne" }
+            before.copy(rating = rating)
+        }
+
+    override suspend fun setNotes(id: String, notes: String): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer les notes de ce livre.") { before ->
+            before.copy(notes = notes.takeWithinLimit(MAX_NOTES_LENGTH))
+        }
+
+    override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer le format de ce livre.") { it.copy(ownsPaper = owns) }
+
+    override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer le format de ce livre.") { it.copy(ownsDigital = owns) }
+
     // La date de fin est dérivée à chaque transition de statut plutôt que laissée à l'écran : un seul
     // point de vérité pour « quand ce livre est-il devenu Lu ou Abandonné ».
     //
-    // Elle se base sur l'état déjà persisté ([previous]), jamais sur `finishedAt` tel que fourni par
-    // l'appelant : une copie de travail d'un écran, chargée une fois, porterait sinon une date
-    // périmée qui écraserait une année choisie à la main.
+    // Elle se base sur l'état déjà persisté, jamais sur `finishedAt` tel que fourni par l'appelant :
+    // une copie de travail d'un écran, chargée une fois, porterait sinon une date périmée qui
+    // écraserait une année choisie à la main.
     //
     // Posée une seule fois à l'entrée dans Lu ou Abandonné (passer de l'un à l'autre la conserve, et
     // modifier une note ne la déplace pas), effacée dès que le livre quitte ces deux statuts.
-    private fun resolveFinishedAt(previous: BookEntity?, book: Book): Long? {
-        if (book.status !in FINISHED_STATUSES) return null
-        val previousWasFinished = previous?.status in FINISHED_STATUSES.map { it.name }
-        return if (previousWasFinished) previous?.finishedAt ?: timeSource.nowMillis() else timeSource.nowMillis()
+    private fun resolveFinishedAt(previousStatus: ReadStatus?, previousFinishedAt: Long?, status: ReadStatus): Long? {
+        if (status !in FINISHED_STATUSES) return null
+        return if (previousStatus in FINISHED_STATUSES) previousFinishedAt ?: timeSource.nowMillis() else timeSource.nowMillis()
     }
+
+    private fun resolveFinishedAt(previous: BookEntity?, book: Book): Long? =
+        resolveFinishedAt(previous?.status?.let { name -> ReadStatus.entries.find { it.name == name } }, previous?.finishedAt, book.status)
 
     override suspend fun deleteBook(id: String): Resource<Unit> = runCatching {
         transactions.run {

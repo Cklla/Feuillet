@@ -27,6 +27,35 @@
     <string name="bibliotheque_kicker">carnet de lecture</string>
     <string name="empty_title">Rien par ici</string>
     <string name="bibliotheque_empty_message">Ta bibliothèque est vide. Ajoute un premier roman ou un manga depuis la recherche.</string>
+    <string name="empty_message_a_lire">Aucun livre à lire pour l\'instant.</string>
+    <string name="empty_message_en_cours">Aucune lecture en cours.</string>
+    <string name="empty_message_lu">Aucun livre lu pour l\'instant.</string>
+    <string name="empty_message_abandonne">Aucun livre abandonné.</string>
+
+    <!-- Fiche d'un livre -->
+    <string name="fiche_status_label">Statut</string>
+    <string name="fiche_rating_label">Note perso</string>
+    <string name="fiche_rating_star_description">Donner une note de %1$d sur 5</string>
+    <string name="fiche_owned_label">Format possédé</string>
+    <string name="fiche_owned_paper">Papier</string>
+    <string name="fiche_owned_digital">Numérique</string>
+    <string name="fiche_notes_label">Notes libres</string>
+    <string name="fiche_notes_placeholder">Impressions, passages marquants, où tu t\'es arrêté…</string>
+    <string name="fiche_write_failed">La modification n\'a pas pu être enregistrée.</string>
+    <string name="fiche_year_read_known">Lu en %1$d</string>
+    <string name="fiche_year_read_unknown">Année de lecture inconnue</string>
+    <string name="fiche_year_abandoned_known">Abandonné en %1$d</string>
+    <string name="fiche_year_abandoned_unknown">Année d\'abandon inconnue</string>
+    <string name="fiche_year_edit">Modifier</string>
+    <string name="fiche_year_define">Définir</string>
+    <string name="fiche_year_action_label">Choisir l\'année</string>
+    <string name="fiche_year_read_dialog_title">Année de lecture</string>
+    <string name="fiche_year_abandoned_dialog_title">Année d\'abandon</string>
+    <string name="fiche_remove_action">Retirer de la bibliothèque</string>
+    <string name="fiche_remove_confirm_title">Retirer « %1$s » ?</string>
+    <string name="fiche_remove_confirm_message">Cette action est définitive : le livre et toutes ses informations (statut, note, notes) seront supprimés.</string>
+    <string name="fiche_remove_confirm">Retirer</string>
+    <string name="fiche_cancel">Annuler</string>
 
     <!-- Recherche -->
     <string name="recherche_kicker">catalogues français</string>
