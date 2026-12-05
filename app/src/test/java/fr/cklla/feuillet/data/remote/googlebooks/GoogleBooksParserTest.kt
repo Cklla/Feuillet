@@ -50,4 +50,26 @@ class GoogleBooksParserTest {
             }
         }
     }
+
+    @Test
+    fun `une reponse reelle de la fonction est lue sans perte`() {
+        val body = checkNotNull(javaClass.getResourceAsStream("/googlebooks/petit_prince.json")).bufferedReader().use { it.readText() }
+        val hits = GoogleBooksParser.parse(body)
+
+        assertEquals(6, hits.size)
+        val raconte = hits.first { it.id == "rtACCgAAQBAJ" }
+        assertEquals("Le Petit Prince raconté aux enfants", raconte.title)
+        assertEquals("Gallimard Jeunesse", raconte.publisher)
+        assertEquals("9782075060707", raconte.isbn13)
+        assertEquals(2015, raconte.year)
+        assertEquals("https://books.google.com/books/content?id=rtACCgAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api", raconte.coverUrl)
+
+        val sansIsbn = hits.first { it.id == "1eIREAAAQBAJ" }
+        assertNull(sansIsbn.isbn13)
+
+        val sansCouverture = hits.first { it.id == "ODmatAEACAAJ" }
+        assertNull(sansCouverture.publisher)
+        assertNull(sansCouverture.coverUrl)
+        assertEquals("9781520946634", sansCouverture.isbn13)
+    }
 }
