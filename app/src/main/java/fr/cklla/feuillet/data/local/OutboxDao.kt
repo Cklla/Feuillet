@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import fr.cklla.feuillet.data.local.entity.PendingOperationEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface OutboxDao {
@@ -17,6 +18,10 @@ interface OutboxDao {
 
     @Query("SELECT * FROM pending_operation ORDER BY seq ASC")
     suspend fun getAll(): List<PendingOperationEntity>
+
+    /** Nombre d'écritures en attente d'envoi, mis à jour à chaque changement de la file. */
+    @Query("SELECT COUNT(*) FROM pending_operation")
+    fun observeCount(): Flow<Int>
 
     @Query("DELETE FROM pending_operation WHERE seq = :seq")
     suspend fun delete(seq: Long)

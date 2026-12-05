@@ -8,6 +8,7 @@ import fr.cklla.feuillet.data.remote.RemoteBookDataSource
 import fr.cklla.feuillet.data.remote.supabase.SupabaseBookDataSource
 import fr.cklla.feuillet.data.repository.AuthRepositoryImpl
 import fr.cklla.feuillet.data.repository.BookRepositoryImpl
+import fr.cklla.feuillet.data.repository.PendingWritesImpl
 import fr.cklla.feuillet.data.repository.VolumeRepositoryImpl
 import fr.cklla.feuillet.data.sync.InitialUploadPrefs
 import fr.cklla.feuillet.data.sync.InitialUploadStore
@@ -15,6 +16,7 @@ import fr.cklla.feuillet.data.sync.OutboxScheduler
 import fr.cklla.feuillet.data.sync.WorkManagerOutboxScheduler
 import fr.cklla.feuillet.domain.repository.AuthRepository
 import fr.cklla.feuillet.domain.repository.BookRepository
+import fr.cklla.feuillet.domain.repository.PendingWrites
 import fr.cklla.feuillet.domain.repository.VolumeRepository
 import javax.inject.Singleton
 
@@ -33,6 +35,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindVolumeRepository(impl: VolumeRepositoryImpl): VolumeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPendingWrites(impl: PendingWritesImpl): PendingWrites
 
     @Binds
     @Singleton

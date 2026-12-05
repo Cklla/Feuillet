@@ -130,7 +130,36 @@
     <!-- Compte -->
     <string name="compte_kicker">ton espace</string>
     <string name="compte_title">Compte</string>
-    <string name="compte_empty_message">Les réglages du compte arrivent bientôt.</string>
+    <string name="compte_signed_in_as">Connecté en tant que %1$s</string>
+    <string name="compte_sign_out">Se déconnecter</string>
+    <string name="compte_sign_out_unsent_title">Se déconnecter ?</string>
+    <plurals name="compte_sign_out_unsent_message">
+        <item quantity="one">%1$d modification n\'a pas encore été envoyée au serveur. Si tu te déconnectes maintenant, elle sera perdue.</item>
+        <item quantity="other">%1$d modifications n\'ont pas encore été envoyées au serveur. Si tu te déconnectes maintenant, elles seront perdues.</item>
+    </plurals>
+    <string name="compte_sign_out_unsent_confirm">Se déconnecter quand même</string>
+    <string name="compte_sign_out_unsent_cancel">Annuler</string>
+    <string name="compte_stats_action">Statistiques</string>
+    <string name="compte_stats_subtitle">Tes lectures par année et par type</string>
+    <string name="compte_sources_title">Sources des données</string>
+    <string name="compte_source_bnf_name">Bibliothèque nationale de France</string>
+    <string name="compte_source_bnf_text">Recherche des livres par leur titre français et résumés des éditeurs, tirés du catalogue général de la BnF (Licence ouverte). La date de récupération d\'un résumé est indiquée sur sa fiche.</string>
+    <string name="compte_source_mangabaka_name">MangaBaka</string>
+    <string name="compte_source_mangabaka_text">Séries de manga : titres, couvertures, nombre de tomes et synopsis, fournis par MangaBaka et ses fournisseurs d\'origine. Usage personnel et non commercial.</string>
+    <string name="compte_source_google_books_name">Google Books</string>
+    <string name="compte_source_google_books_text">Données bibliographiques et couvertures des romans absents du catalogue de la BnF.</string>
+    <string name="compte_source_open_description">Ouvrir le site de %1$s</string>
+
+    <!-- Statistiques -->
+    <string name="stats_back">Retour au compte</string>
+    <string name="stats_kicker">tes lectures</string>
+    <string name="stats_title">Statistiques</string>
+    <string name="stats_donut_label">lus</string>
+    <string name="stats_card_read">Livres lus</string>
+    <string name="stats_card_volumes">Tomes de manga lus</string>
+    <string name="stats_card_in_progress">En cours</string>
+    <string name="stats_card_to_read">À lire</string>
+    <string name="stats_percent">%1$d %% de ta bibliothèque lue</string>
 
     <!-- Connexion -->
     <string name="login_kicker">bienvenue</string>

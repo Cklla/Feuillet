@@ -14,6 +14,9 @@ object FeuilletDestinations {
     const val RECHERCHE = "recherche"
     const val COMPTE = "compte"
 
+    /** Statistiques, ouvertes depuis le Compte (sans barre basse). */
+    const val STATS = "stats"
+
     /** Aperçu d'un résultat de recherche, au-dessus de la Recherche (sans barre basse). */
     const val APERCU = "apercu"
 

@@ -86,8 +86,8 @@ fun SecondaryChip(label: String, selected: Boolean, onClick: () -> Unit) {
 fun KindChipsRow(
     selectedKind: BookKind?,
     onKindSelected: (BookKind?) -> Unit,
-    sagasSelected: Boolean,
-    onSagasSelected: () -> Unit,
+    sagasSelected: Boolean = false,
+    onSagasSelected: (() -> Unit)? = null,
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -107,12 +107,15 @@ fun KindChipsRow(
                 onClick = { onKindSelected(kind) },
             )
         }
-        item {
-            SecondaryChip(
-                label = stringResource(R.string.filter_kind_sagas),
-                selected = sagasSelected,
-                onClick = onSagasSelected,
-            )
+        // Les statistiques ne distinguent pas les sagas : sans action, la puce n'est pas proposée.
+        if (onSagasSelected != null) {
+            item {
+                SecondaryChip(
+                    label = stringResource(R.string.filter_kind_sagas),
+                    selected = sagasSelected,
+                    onClick = onSagasSelected,
+                )
+            }
         }
     }
 }

@@ -155,12 +155,14 @@ class FakeOutboxDao : OutboxDao {
 
     private val operations = mutableListOf<PendingOperationEntity>()
     private var nextSeq = 1L
+    private val size = MutableStateFlow(0)
 
     val pending: List<PendingOperationEntity> get() = operations.toList()
 
     override suspend fun insert(operation: PendingOperationEntity): Long {
         val seq = nextSeq++
         operations += operation.copy(seq = seq)
+        size.value = operations.size
         return seq
     }
 
@@ -168,15 +170,20 @@ class FakeOutboxDao : OutboxDao {
 
     override suspend fun getAll(): List<PendingOperationEntity> = operations.sortedBy { it.seq }
 
+    override fun observeCount(): Flow<Int> = size
+
     override suspend fun delete(seq: Long) {
         operations.removeAll { it.seq == seq }
+        size.value = operations.size
     }
 
     override suspend fun deleteForTarget(targetId: String) {
         operations.removeAll { it.targetId == targetId }
+        size.value = operations.size
     }
 
     override suspend fun clearAll() {
         operations.clear()
+        size.value = 0
     }
 }

@@ -23,6 +23,7 @@ import fr.cklla.feuillet.ui.components.BottomNavBar
 import fr.cklla.feuillet.ui.compte.CompteScreen
 import fr.cklla.feuillet.ui.fiche.FicheLivreScreen
 import fr.cklla.feuillet.ui.saga.SagaScreen
+import fr.cklla.feuillet.ui.stats.StatsScreen
 import fr.cklla.feuillet.ui.login.AuthGateViewModel
 import fr.cklla.feuillet.ui.login.LoginScreen
 import fr.cklla.feuillet.ui.navigation.FeuilletDestinations
@@ -128,7 +129,12 @@ fun FeuilletRoot(authGateViewModel: AuthGateViewModel = hiltViewModel()) {
                     },
                 )
             }
-            composable(FeuilletDestinations.COMPTE) { CompteScreen() }
+            composable(FeuilletDestinations.COMPTE) {
+                CompteScreen(onStatsClick = { navController.navigate(FeuilletDestinations.STATS) })
+            }
+            composable(FeuilletDestinations.STATS) {
+                StatsScreen(onBack = { navController.popBackStack() })
+            }
         }
     }
 }
