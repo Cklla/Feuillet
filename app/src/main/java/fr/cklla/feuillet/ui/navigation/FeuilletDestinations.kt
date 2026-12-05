@@ -13,6 +13,9 @@ object FeuilletDestinations {
     const val BIBLIOTHEQUE = "bibliotheque"
     const val RECHERCHE = "recherche"
     const val COMPTE = "compte"
+
+    /** Aperçu d'un résultat de recherche, au-dessus de la Recherche (sans barre basse). */
+    const val APERCU = "apercu"
 }
 
 /** Route associée à chaque onglet de la navigation basse. */

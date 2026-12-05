@@ -110,11 +110,12 @@ dependencies {
     // Envoi des écritures en attente (survit à un processus tué, attend le réseau)
     implementation(libs.androidx.work.runtime.ktx)
 
-    // Serveur : PostgREST pour les lectures et écritures, Realtime pour le signal de changement
+    // Serveur : PostgREST pour les lectures et écritures, Realtime pour le signal de changement, Functions pour les Edge Functions
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
+    implementation(libs.supabase.functions)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.hilt.navigation.compose)

@@ -1,0 +1,9 @@
+# Configuration locale pour déployer les Edge Functions de Feuillet. Le projet Supabase est partagé
+# avec Cartouche et Pellicule : seules les fonctions préfixées `feuillet-` sont décrites ici. Ce
+# fichier ne contient aucun secret et ne lie pas le dépôt au projet hébergé (pas de `supabase link`).
+project_id = "feuillet"
+
+# Le jeton de l'utilisateur est vérifié deux fois : par la plateforme (verify_jwt) et dans la
+# fonction (_shared/auth.ts), qui refuse en plus les comptes anonymes.
+[functions.feuillet-google-books]
+verify_jwt = true

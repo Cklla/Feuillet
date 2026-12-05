@@ -31,7 +31,30 @@
     <!-- Recherche -->
     <string name="recherche_kicker">catalogues français</string>
     <string name="recherche_title">Rechercher</string>
-    <string name="recherche_empty_message">La recherche de livres arrive bientôt.</string>
+    <string name="recherche_hint">Titre, auteur, éditeur ou ISBN</string>
+    <string name="recherche_idle_message">Cherche un roman ou un manga par son titre français, son auteur ou son ISBN.</string>
+    <string name="recherche_no_results">Aucun résultat pour « %1$s ».</string>
+    <string name="recherche_clear">Effacer la recherche</string>
+    <string name="recherche_icon_description">Recherche</string>
+    <string name="recherche_unavailable_bnf">Le catalogue de la BnF ne répond pas : les romans peuvent manquer.</string>
+    <string name="recherche_unavailable_mangabaka">MangaBaka ne répond pas : les manga peuvent manquer.</string>
+    <string name="recherche_unavailable_google">Google Books ne répond pas.</string>
+    <string name="recherche_unavailable_all">Impossible de joindre les catalogues. Vérifie ta connexion.</string>
+    <string name="result_year_publisher">%1$s · %2$s</string>
+    <string name="result_add">Ajouter</string>
+    <string name="result_added">Ajouté</string>
+    <string name="result_adding">Ajout…</string>
+    <string name="result_add_failed">Impossible d\'ajouter ce livre. Réessaie.</string>
+
+    <!-- Aperçu d'un résultat -->
+    <string name="apercu_back">Retour</string>
+    <string name="apercu_synopsis_label">Résumé</string>
+    <string name="apercu_synopsis_none">Pas de résumé disponible</string>
+    <string name="apercu_synopsis_source">Résumé de l\'éditeur · BnF, récupéré le %1$s</string>
+    <string name="apercu_saga">Tome %1$d de %2$s</string>
+    <string name="apercu_saga_unnumbered">De la saga %1$s</string>
+    <string name="apercu_volumes">%1$d tomes (édition japonaise)</string>
+    <string name="apercu_isbn">ISBN %1$s</string>
 
     <!-- Compte -->
     <string name="compte_kicker">ton espace</string>

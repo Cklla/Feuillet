@@ -87,6 +87,23 @@ class BookRepositoryImplTest {
     }
 
     @Test
+    fun `un titre vide est refuse avant Room et rien n'est mis en file`() = runTest {
+        for (title in listOf("", "   ")) {
+            assertTrue(repository.addBook(roman(title = title)) is Resource.Error)
+        }
+        assertTrue(bookDao.observeAll().first().isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+        assertEquals(0, scheduler.requestCount)
+    }
+
+    @Test
+    fun `une mise a jour qui viderait le titre est refusee`() = runTest {
+        val id = add(roman())
+        assertTrue(repository.updateBook(roman(title = " ").copy(id = id)) is Resource.Error)
+        assertEquals("Dune", bookDao.getByIdOnce(id)!!.title)
+    }
+
+    @Test
     fun `addBook met l'envoi en file et le demande`() = runTest {
         val id = add(roman())
 
