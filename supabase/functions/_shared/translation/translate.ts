@@ -51,12 +51,15 @@ export function prepareSource(synopsis: string): PreparedSource {
   return { text: (wordEnd >= minimum ? cut.slice(0, wordEnd) : cut).trimEnd(), truncated: true };
 }
 
-// Les balises qui délimitent le texte source : elles ne doivent jamais apparaître dans le texte lui-même
-// (une entité décodée, `&lt;/texte_source&gt;`, redeviendrait une vraie balise fermante).
-const DELIMITER_TAGS = /<\s*\/?\s*texte_source\s*>/gi;
+// Le texte source est une donnée : aucun chevron n'y reste, donc aucune balise (ni celle qui délimite le
+// texte, ni une balise recomposée par un retrait, ni une entité décodée comme `&lt;/texte_source&gt;`).
+// Les chevrons typographiques les remplacent, lisibles et sans effet sur le message.
+function neutralizeAngleBrackets(text: string): string {
+  return text.replaceAll("<", "‹").replaceAll(">", "›");
+}
 
 export function buildTranslationRequest(source: string): Record<string, unknown> {
-  const text = source.replace(DELIMITER_TAGS, "");
+  const text = neutralizeAngleBrackets(source);
   return {
     model: TRANSLATION_MODEL,
     max_tokens: MAX_OUTPUT_TOKENS,
