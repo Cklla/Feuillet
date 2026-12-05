@@ -1,15 +1,23 @@
 package fr.cklla.feuillet.data.repository
 
+import fr.cklla.feuillet.data.sync.BookSyncer
 import fr.cklla.feuillet.data.sync.PendingOperationKind
+import fr.cklla.feuillet.data.sync.changedColumns
 import fr.cklla.feuillet.data.sync.operationKind
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.util.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,6 +30,21 @@ class BookRepositoryImplTest {
     private val sagaDao = FakeSagaDao()
     private val outbox = FakeOutboxDao()
     private val scheduler = CountingOutboxScheduler()
+    private val volumeDao = FakeVolumeDao()
+    private val remote = FakeRemoteBookDataSource()
+    // Sans compte connecté, la synchro du dépôt ne démarre pas : ces tests ne portent que sur les écritures.
+    private val auth = FakeAuthRepository(user = null)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val syncer = BookSyncer(
+        remote = remote,
+        outboxDao = outbox,
+        bookDao = bookDao,
+        sagaDao = sagaDao,
+        volumeDao = volumeDao,
+        transactions = ImmediateTransactionRunner,
+        authRepository = auth,
+        initialUpload = FakeInitialUploadStore(),
+    )
     private val repository = BookRepositoryImpl(
         bookDao = bookDao,
         sagaDao = sagaDao,
@@ -29,7 +52,16 @@ class BookRepositoryImplTest {
         transactions = ImmediateTransactionRunner,
         outboxScheduler = scheduler,
         timeSource = TimeSource { now },
+        remoteDataSource = remote,
+        syncer = syncer,
+        authRepository = auth,
+        repositoryScope = scope,
     )
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+    }
 
     private fun roman(status: ReadStatus = ReadStatus.A_LIRE, title: String = "Dune") =
         Book(kind = BookKind.ROMAN, title = title, status = status)
@@ -58,7 +90,7 @@ class BookRepositoryImplTest {
     fun `addBook met l'envoi en file et le demande`() = runTest {
         val id = add(roman())
 
-        assertEquals(listOf(PendingOperationKind.UPSERT_BOOK to id), operations())
+        assertEquals(listOf(PendingOperationKind.INSERT_BOOK to id), operations())
         assertEquals(1, scheduler.requestCount)
     }
 
@@ -170,9 +202,45 @@ class BookRepositoryImplTest {
         repository.updateBook(repository.observeBookById(id).first()!!.copy(notes = "Super"))
 
         assertEquals(
-            listOf(PendingOperationKind.UPSERT_BOOK to id, PendingOperationKind.UPSERT_BOOK to id),
+            listOf(PendingOperationKind.INSERT_BOOK to id, PendingOperationKind.UPDATE_BOOK to id),
             operations(),
         )
+    }
+
+    @Test
+    fun `updateBook ne met en file que les colonnes modifiees`() = runTest {
+        val id = add(roman())
+
+        repository.updateBook(repository.observeBookById(id).first()!!.copy(notes = "Super", rating = 4))
+
+        assertEquals(setOf("notes", "rating"), outbox.pending.last().changedColumns())
+    }
+
+    @Test
+    fun `updateBook sans aucun changement ne met rien en file`() = runTest {
+        val id = add(roman())
+
+        repository.updateBook(repository.observeBookById(id).first()!!)
+
+        assertEquals(listOf(PendingOperationKind.INSERT_BOOK to id), operations())
+    }
+
+    @Test
+    fun `passer un livre a Lu envoie le statut et la date de fin, rien d'autre`() = runTest {
+        val id = add(roman())
+
+        repository.updateBook(repository.observeBookById(id).first()!!.copy(status = ReadStatus.LU))
+
+        assertEquals(setOf("status", "finished_at"), outbox.pending.last().changedColumns())
+    }
+
+    @Test
+    fun `effacer une note envoie la colonne pour que le serveur la vide`() = runTest {
+        val id = add(roman().copy(rating = 3))
+
+        repository.updateBook(repository.observeBookById(id).first()!!.copy(rating = null))
+
+        assertEquals(setOf("rating"), outbox.pending.last().changedColumns())
     }
 
     @Test
@@ -208,13 +276,14 @@ class BookRepositoryImplTest {
     fun `addSaga puis updateSaga se retrouvent dans les sagas`() = runTest {
         val id = (repository.addSaga(Saga(title = "Harry Potter")) as Resource.Success).data
 
-        repository.updateSaga(repository.observeSagaById(id).first()!!.copy(synopsis = "Sept tomes"))
+        repository.updateSaga(repository.observeSagaById(id).first()!!.copy(synopsis = "Sept tomes", synopsisSource = SynopsisSource.EDITEUR, synopsisFetchedAt = 5L))
 
         assertEquals("Sept tomes", repository.observeSagas().first().single().synopsis)
         assertEquals(
-            listOf(PendingOperationKind.UPSERT_SAGA to id, PendingOperationKind.UPSERT_SAGA to id),
+            listOf(PendingOperationKind.INSERT_SAGA to id, PendingOperationKind.UPDATE_SAGA to id),
             operations(),
         )
+        assertEquals(setOf("synopsis", "synopsis_source", "synopsis_fetched_at"), outbox.pending.last().changedColumns())
     }
 
     @Test
@@ -232,7 +301,7 @@ class BookRepositoryImplTest {
 
         assertTrue(repository.observeSagas().first().isEmpty())
         assertNull(repository.observeBookById(bookId).first()?.sagaId)
-        assertEquals(listOf(PendingOperationKind.UPSERT_BOOK to bookId, PendingOperationKind.DELETE_SAGA to sagaId), operations())
+        assertEquals(listOf(PendingOperationKind.INSERT_BOOK to bookId, PendingOperationKind.DELETE_SAGA to sagaId), operations())
     }
 
     @Test
@@ -241,7 +310,7 @@ class BookRepositoryImplTest {
         val bookId = add(roman().copy(sagaId = sagaId, sagaPosition = 1))
 
         assertEquals(
-            listOf(PendingOperationKind.UPSERT_SAGA to sagaId, PendingOperationKind.UPSERT_BOOK to bookId),
+            listOf(PendingOperationKind.INSERT_SAGA to sagaId, PendingOperationKind.INSERT_BOOK to bookId),
             operations(),
         )
     }

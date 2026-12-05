@@ -99,6 +99,18 @@ dependencies {
     // Injection de dépendances
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    // Envoi des écritures en attente (survit à un processus tué, attend le réseau)
+    implementation(libs.androidx.work.runtime.ktx)
+
+    // Serveur : PostgREST pour les lectures et écritures, Realtime pour le signal de changement
+    implementation(platform(libs.supabase.bom))
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
+    implementation(libs.ktor.client.okhttp)
 
     // Réseau : recherche dans les catalogues de livres (le suivi lui-même vit dans Room et Supabase).
     implementation(libs.retrofit.core)

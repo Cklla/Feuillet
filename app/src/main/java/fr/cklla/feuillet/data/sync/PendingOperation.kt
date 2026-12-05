@@ -3,11 +3,18 @@ package fr.cklla.feuillet.data.sync
 import fr.cklla.feuillet.data.local.OutboxDao
 import fr.cklla.feuillet.data.local.entity.PendingOperationEntity
 
-/** Nature d'une écriture en attente d'envoi. Stockée par son nom dans `pending_operation.kind`. */
+/**
+ * Nature d'une écriture en attente d'envoi. Stockée par son nom dans `pending_operation.kind`.
+ *
+ * Création et modification sont deux natures distinctes : une modification n'envoie que des colonnes
+ * (`update`) et ne recrée jamais une ligne supprimée entre-temps depuis un autre appareil.
+ */
 enum class PendingOperationKind {
-    UPSERT_SAGA,
+    INSERT_SAGA,
+    UPDATE_SAGA,
     DELETE_SAGA,
-    UPSERT_BOOK,
+    INSERT_BOOK,
+    UPDATE_BOOK,
     DELETE_BOOK,
     ADD_VOLUMES,
     REMOVE_VOLUMES,
@@ -24,12 +31,28 @@ val PendingOperationEntity.operationKind: PendingOperationKind?
 fun PendingOperationEntity.volumeNumbers(): Set<Int> =
     volumes.orEmpty().split(',').mapNotNull { it.toIntOrNull() }.toSet()
 
+/** Colonnes d'une modification, séparées par des virgules ; une entrée vide est ignorée. */
+fun PendingOperationEntity.changedColumns(): Set<String> =
+    columns.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
 /**
  * Les fonctions suivantes ajoutent une opération à la file ; elles s'appellent dans la même
  * transaction que l'écriture Room qu'elles accompagnent, pour qu'aucune des deux n'existe sans l'autre.
  */
-suspend fun OutboxDao.enqueueBookUpsert(bookId: String) {
-    insert(PendingOperationEntity(kind = PendingOperationKind.UPSERT_BOOK.name, targetId = bookId))
+suspend fun OutboxDao.enqueueBookInsert(bookId: String) {
+    insert(PendingOperationEntity(kind = PendingOperationKind.INSERT_BOOK.name, targetId = bookId))
+}
+
+/** Sans colonne changée, il n'y a rien à envoyer : rien n'est mis en file. */
+suspend fun OutboxDao.enqueueBookUpdate(bookId: String, columns: Set<String>) {
+    if (columns.isEmpty()) return
+    insert(
+        PendingOperationEntity(
+            kind = PendingOperationKind.UPDATE_BOOK.name,
+            targetId = bookId,
+            columns = columns.sorted().joinToString(","),
+        ),
+    )
 }
 
 /**
@@ -41,8 +64,19 @@ suspend fun OutboxDao.enqueueBookDelete(bookId: String) {
     insert(PendingOperationEntity(kind = PendingOperationKind.DELETE_BOOK.name, targetId = bookId))
 }
 
-suspend fun OutboxDao.enqueueSagaUpsert(sagaId: String) {
-    insert(PendingOperationEntity(kind = PendingOperationKind.UPSERT_SAGA.name, targetId = sagaId))
+suspend fun OutboxDao.enqueueSagaInsert(sagaId: String) {
+    insert(PendingOperationEntity(kind = PendingOperationKind.INSERT_SAGA.name, targetId = sagaId))
+}
+
+suspend fun OutboxDao.enqueueSagaUpdate(sagaId: String, columns: Set<String>) {
+    if (columns.isEmpty()) return
+    insert(
+        PendingOperationEntity(
+            kind = PendingOperationKind.UPDATE_SAGA.name,
+            targetId = sagaId,
+            columns = columns.sorted().joinToString(","),
+        ),
+    )
 }
 
 suspend fun OutboxDao.enqueueSagaDelete(sagaId: String) {

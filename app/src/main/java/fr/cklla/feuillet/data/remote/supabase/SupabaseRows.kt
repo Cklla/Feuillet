@@ -9,6 +9,9 @@ import fr.cklla.feuillet.domain.model.coverUrlOrNull
 import fr.cklla.feuillet.domain.model.withinServerLimits
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Lignes des tables `saga`, `book` et `read_volume` du schéma `feuillet`, telles que l'API REST les
@@ -163,6 +166,36 @@ internal fun SagaRow.toSaga(): Saga {
 
 internal fun Int.toReadVolumeRow(bookId: String) = ReadVolumeRow(bookId, this)
 
+private const val ID_COLUMN = "id"
+
+private fun BookRow.toJsonObject(): JsonObject = Json.encodeToJsonElement(BookRow.serializer(), this).jsonObject
+
+private fun SagaRow.toJsonObject(): JsonObject = Json.encodeToJsonElement(SagaRow.serializer(), this).jsonObject
+
+private fun changedColumns(previous: JsonObject?, current: JsonObject): Set<String> =
+    current.keys.filter { it != ID_COLUMN && (previous == null || previous[it] != current[it]) }.toSet()
+
+/**
+ * Colonnes dont la valeur envoyée au serveur diffère entre [previous] et [current] (`id` exclu). La
+ * comparaison porte sur les lignes telles qu'elles partiraient, bornes appliquées : un changement que
+ * les bornes effacent n'est pas une modification. Sans [previous], toutes les colonnes.
+ */
+internal fun changedBookColumns(previous: Book?, current: Book): Set<String> =
+    changedColumns(previous?.toRow()?.toJsonObject(), current.toRow().toJsonObject())
+
+internal fun changedSagaColumns(previous: Saga?, current: Saga): Set<String> =
+    changedColumns(previous?.toRow()?.toJsonObject(), current.toRow().toJsonObject())
+
+/**
+ * Corps d'un `update` limité à [columns]. Une valeur `null` y figure explicitement : c'est ce qui
+ * efface une note ou une saga côté serveur. Les colonnes inconnues sont ignorées.
+ */
+internal fun Book.patchFor(columns: Set<String>): JsonObject =
+    JsonObject(toRow().toJsonObject().filterKeys { it in columns && it != ID_COLUMN })
+
+internal fun Saga.patchFor(columns: Set<String>): JsonObject =
+    JsonObject(toRow().toJsonObject().filterKeys { it in columns && it != ID_COLUMN })
+
 /**
  * Lit toutes les pages d'une requête. L'API plafonne le nombre de lignes renvoyées par requête
  * (1000 par défaut) : une lecture unique tronquerait silencieusement une bibliothèque un peu
@@ -197,4 +230,8 @@ internal suspend fun <T> fetchAllPages(
 internal fun isPermanentFailure(code: String?): Boolean =
     code != null && code.length == SQLSTATE_LENGTH && (code.startsWith("22") || code.startsWith("23"))
 
+/** Violation d'unicité (`23505`) : la ligne existe déjà. */
+internal fun isAlreadyExists(code: String?): Boolean = code == UNIQUE_VIOLATION
+
+private const val UNIQUE_VIOLATION = "23505"
 private const val SQLSTATE_LENGTH = 5

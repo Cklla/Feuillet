@@ -11,7 +11,9 @@ import androidx.room.PrimaryKey
  * qu'elle supprime.
  *
  * Une opération de livre ou de saga ne porte que l'identifiant [targetId] : l'état envoyé est relu
- * dans Room au moment de l'envoi, donc toujours le plus récent. Les opérations de tomes portent leurs
+ * dans Room au moment de l'envoi, donc toujours le plus récent. Une modification porte en plus le nom
+ * des colonnes changées dans [columns] (séparées par des virgules) : seules celles-là partent, une
+ * ligne locale périmée n'efface rien d'autre côté serveur. Les opérations de tomes portent leurs
  * numéros dans [volumes], séparés par des virgules.
  */
 @Entity(tableName = "pending_operation")
@@ -20,4 +22,5 @@ data class PendingOperationEntity(
     val kind: String,
     val targetId: String,
     val volumes: String? = null,
+    val columns: String? = null,
 )

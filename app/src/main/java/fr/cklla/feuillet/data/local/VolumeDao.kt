@@ -33,4 +33,7 @@ interface VolumeDao {
 
     @Query("DELETE FROM read_volume WHERE bookId = :bookId")
     suspend fun deleteAllForBook(bookId: String)
+
+    @Query("DELETE FROM read_volume")
+    suspend fun clearAll()
 }

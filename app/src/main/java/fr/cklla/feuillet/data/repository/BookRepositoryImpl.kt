@@ -5,31 +5,61 @@ import fr.cklla.feuillet.data.local.OutboxDao
 import fr.cklla.feuillet.data.local.SagaDao
 import fr.cklla.feuillet.data.local.TransactionRunner
 import fr.cklla.feuillet.data.local.entity.BookEntity
+import fr.cklla.feuillet.data.remote.RemoteBookDataSource
+import fr.cklla.feuillet.data.remote.supabase.changedBookColumns
+import fr.cklla.feuillet.data.remote.supabase.changedSagaColumns
+import fr.cklla.feuillet.data.sync.BookSyncer
 import fr.cklla.feuillet.data.sync.OutboxScheduler
 import fr.cklla.feuillet.data.sync.enqueueBookDelete
-import fr.cklla.feuillet.data.sync.enqueueBookUpsert
+import fr.cklla.feuillet.data.sync.enqueueBookInsert
+import fr.cklla.feuillet.data.sync.enqueueBookUpdate
 import fr.cklla.feuillet.data.sync.enqueueSagaDelete
-import fr.cklla.feuillet.data.sync.enqueueSagaUpsert
+import fr.cklla.feuillet.data.sync.enqueueSagaInsert
+import fr.cklla.feuillet.data.sync.enqueueSagaUpdate
+import fr.cklla.feuillet.di.ApplicationScope
+import fr.cklla.feuillet.domain.model.AuthUser
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
 import fr.cklla.feuillet.domain.model.Saga
+import fr.cklla.feuillet.domain.repository.AuthRepository
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.util.TimeSource
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+private sealed interface AuthEvent {
+    data class UserChanged(val user: AuthUser?) : AuthEvent
+    data object SignedOut : AuthEvent
+}
 
 /**
  * Implémentation Room du [BookRepository].
  *
  * Room est l'unique source lue par l'UI (affichage hors ligne, sans clignotement si le serveur est
  * indisponible). Toute écriture est enregistrée dans Room et dans la file d'envoi dans une même
- * transaction, puis envoyée dès que le réseau le permet.
+ * transaction, puis envoyée par [BookSyncer] dès que le réseau le permet. Le serveur est la source de
+ * vérité : l'écoute temps réel sert de signal pour recopier son état dans Room, sans jamais toucher à
+ * ce qui attend d'être envoyé.
  */
 class BookRepositoryImpl @Inject constructor(
     private val bookDao: BookDao,
@@ -38,11 +68,34 @@ class BookRepositoryImpl @Inject constructor(
     private val transactions: TransactionRunner,
     private val outboxScheduler: OutboxScheduler,
     private val timeSource: TimeSource,
+    private val remoteDataSource: RemoteBookDataSource,
+    private val syncer: BookSyncer,
+    private val authRepository: AuthRepository,
+    @ApplicationScope private val repositoryScope: CoroutineScope,
 ) : BookRepository {
 
     // Sérialise les lectures-puis-écritures de la ligne Room : sans ça, deux éditions lancées coup
     // sur coup liraient le même état, et la seconde restaurerait l'ancienne date de fin.
     private val writeMutex = Mutex()
+
+    init {
+        // `collectLatest` : un changement d'utilisateur (déconnexion, ou reconnexion avec un autre
+        // compte) annule proprement la synchro précédente avant d'en démarrer une nouvelle. La purge
+        // passe par le même collecteur pour ne jamais tourner en même temps qu'un miroir en cours.
+        // Elle n'est déclenchée que par la déconnexion demandée : un `currentUser` à `null` est aussi
+        // l'état avant le chargement de la session, et effacerait Room à chaque lancement.
+        repositoryScope.launch {
+            merge(
+                authRepository.currentUser.map { AuthEvent.UserChanged(it) },
+                authRepository.signedOut.map { AuthEvent.SignedOut },
+            ).collectLatest { event ->
+                when (event) {
+                    AuthEvent.SignedOut -> clearLocalData()
+                    is AuthEvent.UserChanged -> if (event.user != null) syncWithServer()
+                }
+            }
+        }
+    }
 
     override fun observeBooks(): Flow<List<Book>> =
         bookDao.observeAll()
@@ -67,7 +120,7 @@ class BookRepositoryImpl @Inject constructor(
         val withId = book.copy(id = id, finishedAt = resolveFinishedAt(previous = null, book))
         transactions.run {
             bookDao.insert(withId.toEntity())
-            outboxDao.enqueueBookUpsert(id)
+            outboxDao.enqueueBookInsert(id)
         }
         outboxScheduler.requestFlush()
         id
@@ -80,8 +133,12 @@ class BookRepositoryImpl @Inject constructor(
         writeMutex.withLock {
             transactions.run {
                 val previous = bookDao.getByIdOnce(book.id) ?: error("Livre introuvable")
-                bookDao.update(book.copy(finishedAt = resolveFinishedAt(previous, book)).toEntity())
-                outboxDao.enqueueBookUpsert(book.id)
+                val updated = book.copy(finishedAt = resolveFinishedAt(previous, book))
+                bookDao.update(updated.toEntity())
+                // Seules les colonnes réellement modifiées partent : une copie d'écran périmée ne doit
+                // rien effacer de ce qu'un autre appareil a changé entre-temps. Une ligne locale
+                // illisible (type ou statut inconnu) repart en entier.
+                outboxDao.enqueueBookUpdate(book.id, changedBookColumns(previous.toDomainOrNull(), updated))
             }
         }
         outboxScheduler.requestFlush()
@@ -120,7 +177,7 @@ class BookRepositoryImpl @Inject constructor(
         val id = saga.id.ifBlank { UUID.randomUUID().toString() }
         transactions.run {
             sagaDao.insert(saga.copy(id = id).toEntity())
-            outboxDao.enqueueSagaUpsert(id)
+            outboxDao.enqueueSagaInsert(id)
         }
         outboxScheduler.requestFlush()
         id
@@ -131,9 +188,9 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun updateSaga(saga: Saga): Resource<Unit> = runCatching {
         transactions.run {
-            sagaDao.getByIdOnce(saga.id) ?: error("Saga introuvable")
+            val previous = sagaDao.getByIdOnce(saga.id) ?: error("Saga introuvable")
             sagaDao.update(saga.toEntity())
-            outboxDao.enqueueSagaUpsert(saga.id)
+            outboxDao.enqueueSagaUpdate(saga.id, changedSagaColumns(previous.toDomain(), saga))
         }
         outboxScheduler.requestFlush()
     }.fold(
@@ -155,7 +212,62 @@ class BookRepositoryImpl @Inject constructor(
         onFailure = { Resource.Error("Impossible de supprimer cette saga.", it) },
     )
 
+    // Ne laisse rien du compte précédent sur l'appareil : ni la base Room, ni les écritures en
+    // attente (elles partiraient sinon sur le compte suivant). Enveloppé pour qu'une exception ici
+    // (base verrouillée) n'annule pas le collecteur de `currentUser` et ne coupe pas la synchro pour
+    // tout le reste de la vie du processus.
+    //
+    // Non annulable : le passage de `currentUser` à `null` qui accompagne la déconnexion arrive en
+    // général après le signal de déconnexion, et `collectLatest` annulerait alors la purge en cours.
+    // Une annulation reçue pendant la purge est relancée une fois celle-ci terminée, pas avalée.
+    private suspend fun clearLocalData() {
+        try {
+            withContext(NonCancellable) { syncer.clearLocalData() }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (e: Exception) {
+            SyncLog.warn("Purge locale impossible", e)
+        }
+    }
+
+    // Une erreur de lecture (réseau, serveur) ou de l'écoute temps réel termine le flux. Sans le
+    // retry ci-dessous, la synchro s'arrêtait définitivement au premier incident, sans que rien ne le
+    // signale. Le délai croît jusqu'à un plafond mais les tentatives ne s'arrêtent jamais : une app
+    // lancée hors ligne doit se synchroniser dès que le réseau revient, sans relance.
+    private suspend fun syncWithServer() {
+        // Rejoue les écritures restées en attente d'un lancement précédent.
+        outboxScheduler.requestFlush()
+        flow {
+            // Premier lancement du compte sur cet appareil : ce que Room a de plus que le serveur part
+            // dans la file d'envoi. Une lecture du serveur qui échoue lève ici, elle n'est jamais prise
+            // pour un serveur vide.
+            if (syncer.enqueueLocalOnFirstSync()) outboxScheduler.requestFlush()
+            // Une première lecture sans attendre l'écoute temps réel : si celle-ci ne s'établit pas,
+            // la bibliothèque est tout de même recopiée, puis relue à chaque nouvelle tentative.
+            emit(Unit)
+            emitAll(remoteDataSource.changes())
+        }
+            // Plusieurs signaux d'affilée (une rafale de tomes cochés) ne donnent qu'une lecture.
+            .conflate()
+            .onEach { mirrorUntilApplied() }
+            .retryWhen { cause, attempt ->
+                SyncLog.warn("Synchro interrompue, nouvelle tentative", cause)
+                delay(minOf(RETRY_DELAY_MILLIS * (attempt + 1), MAX_RETRY_DELAY_MILLIS))
+                true
+            }
+            .collect()
+    }
+
+    // Une lecture rendue périmée par un envoi qui se terminait n'est pas appliquée : on la refait
+    // peu après plutôt que d'attendre le signal suivant, qui pourrait ne jamais venir.
+    private suspend fun mirrorUntilApplied() {
+        while (!syncer.mirror()) delay(STALE_RETRY_MILLIS)
+    }
+
     private companion object {
         val FINISHED_STATUSES = setOf(ReadStatus.LU, ReadStatus.ABANDONNE)
+        const val RETRY_DELAY_MILLIS = 2_000L
+        const val MAX_RETRY_DELAY_MILLIS = 60_000L
+        const val STALE_RETRY_MILLIS = 500L
     }
 }

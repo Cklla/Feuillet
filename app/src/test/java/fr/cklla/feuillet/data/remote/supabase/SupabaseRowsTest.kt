@@ -257,4 +257,86 @@ class SupabaseRowsTest {
         }
         assertFalse(isPermanentFailure(null))
     }
+
+    // --- colonnes modifiées ---
+
+    @Test
+    fun `deux livres identiques n'ont aucune colonne modifiee`() {
+        assertTrue(changedBookColumns(roman, roman.copy()).isEmpty())
+    }
+
+    @Test
+    fun `seules les colonnes qui different sont reperees`() {
+        val avant = roman.copy(status = ReadStatus.EN_COURS, finishedAt = null, rating = null)
+        val changed = changedBookColumns(avant, avant.copy(status = ReadStatus.LU, finishedAt = 5L, rating = 4))
+
+        assertEquals(setOf("status", "finished_at", "rating"), changed)
+    }
+
+    @Test
+    fun `une note effacee compte comme une colonne modifiee`() {
+        assertEquals(setOf("rating"), changedBookColumns(roman.copy(rating = 3), roman.copy(rating = null)))
+    }
+
+    @Test
+    fun `des notes vides avant et apres ne sont pas une modification`() {
+        assertTrue(changedBookColumns(roman.copy(notes = ""), roman.copy(notes = "")).isEmpty())
+        assertEquals(setOf("notes"), changedBookColumns(roman.copy(notes = ""), roman.copy(notes = "Bien")))
+    }
+
+    @Test
+    fun `sans etat precedent toutes les colonnes sont modifiees sauf l'identifiant`() {
+        val changed = changedBookColumns(null, roman)
+
+        assertFalse("id" in changed)
+        assertFalse("user_id" in changed)
+        assertTrue(setOf("title", "status", "authors", "owns_paper", "saga_id").all { it in changed })
+    }
+
+    @Test
+    fun `un changement que les bornes effacent n'est pas une modification`() {
+        val tropLong = "x".repeat(MAX_NOTES_LENGTH + 50)
+        val avant = roman.copy(notes = tropLong)
+
+        assertTrue(changedBookColumns(avant, avant.copy(notes = tropLong + "y")).isEmpty())
+    }
+
+    @Test
+    fun `le corps d'une modification ne contient que les colonnes demandees`() {
+        val patch = roman.copy(rating = 4, status = ReadStatus.LU).patchFor(setOf("rating", "status"))
+
+        assertEquals(setOf("rating", "status"), patch.keys)
+        assertEquals("4", patch.getValue("rating").jsonPrimitive.content)
+        assertEquals("LU", patch.getValue("status").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `le corps d'une modification envoie explicitement null pour une valeur effacee`() {
+        val patch = roman.copy(rating = null).patchFor(setOf("rating"))
+
+        assertEquals(JsonNull, patch.getValue("rating"))
+    }
+
+    @Test
+    fun `le corps d'une modification n'envoie jamais l'identifiant ni une colonne inconnue`() {
+        val patch = roman.patchFor(setOf("id", "user_id", "inconnue", "title"))
+
+        assertEquals(setOf("title"), patch.keys)
+    }
+
+    @Test
+    fun `les colonnes d'une saga se reperent comme celles d'un livre`() {
+        val saga = Saga(id = "s", title = "Harry Potter")
+
+        assertEquals(setOf("title"), changedSagaColumns(saga, saga.copy(title = "Harry Potter, l'intégrale")))
+        assertEquals(setOf("title"), saga.copy(title = "Autre").patchFor(setOf("title", "id")).keys)
+    }
+
+    @Test
+    fun `seule la violation d'unicite signifie que la ligne existe deja`() {
+        assertTrue(isAlreadyExists("23505"))
+        assertFalse(isAlreadyExists("23503"))
+        assertFalse(isAlreadyExists("23514"))
+        assertFalse(isAlreadyExists(null))
+    }
 }

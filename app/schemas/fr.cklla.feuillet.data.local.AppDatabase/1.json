@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "3da3d28157a7ee52cc0dd0684a43a4fb",
+    "identityHash": "546b87392d054641f6669e117f0b2385",
     "entities": [
       {
         "tableName": "book",
@@ -251,7 +251,7 @@
       },
       {
         "tableName": "pending_operation",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `targetId` TEXT NOT NULL, `volumes` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `targetId` TEXT NOT NULL, `volumes` TEXT, `columns` TEXT)",
         "fields": [
           {
             "fieldPath": "seq",
@@ -275,6 +275,11 @@
             "fieldPath": "volumes",
             "columnName": "volumes",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "columns",
+            "columnName": "columns",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -287,7 +292,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3da3d28157a7ee52cc0dd0684a43a4fb')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '546b87392d054641f6669e117f0b2385')"
     ]
   }
 }

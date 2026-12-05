@@ -139,6 +139,10 @@ class FakeVolumeDao : VolumeDao {
     override suspend fun deleteAllForBook(bookId: String) {
         read.update { list -> list.filterNot { it.bookId == bookId } }
     }
+
+    override suspend fun clearAll() {
+        read.update { emptyList() }
+    }
 }
 
 class FakeOutboxDao : OutboxDao {
