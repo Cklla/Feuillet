@@ -8,6 +8,8 @@ import fr.cklla.feuillet.data.remote.RemoteBookDataSource
 import fr.cklla.feuillet.data.remote.supabase.SupabaseBookDataSource
 import fr.cklla.feuillet.data.repository.AuthRepositoryImpl
 import fr.cklla.feuillet.data.repository.BookRepositoryImpl
+import fr.cklla.feuillet.data.search.CoverAttemptPrefs
+import fr.cklla.feuillet.domain.cover.CoverAttemptStore
 import fr.cklla.feuillet.data.repository.PendingWritesImpl
 import fr.cklla.feuillet.data.repository.VolumeRepositoryImpl
 import fr.cklla.feuillet.data.sync.InitialUploadPrefs
@@ -51,6 +53,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindOutboxScheduler(impl: WorkManagerOutboxScheduler): OutboxScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindCoverAttemptStore(impl: CoverAttemptPrefs): CoverAttemptStore
 
     @Binds
     @Singleton

@@ -26,6 +26,7 @@ import fr.cklla.feuillet.domain.model.MIN_VOLUME_COUNT
 import fr.cklla.feuillet.domain.model.MAX_RATING
 import fr.cklla.feuillet.domain.model.MIN_RATING
 import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
+import fr.cklla.feuillet.domain.model.coverUrlOrNull
 import fr.cklla.feuillet.domain.model.takeWithinLimit
 import fr.cklla.feuillet.domain.model.ReadStatus
 import fr.cklla.feuillet.domain.model.Resource
@@ -272,6 +273,13 @@ class BookRepositoryImpl @Inject constructor(
             require(count == null || count in MIN_VOLUME_COUNT..MAX_VOLUME_COUNT) { "Nombre de tomes hors borne" }
             check(before.kind == BookKind.MANGA) { "Pas de nombre de tomes pour un roman" }
             before.copy(volumeCount = count)
+        }
+
+    override suspend fun setCover(id: String, coverUrl: String, googleBooksId: String?): Resource<Unit> =
+        mutateBook(id, "Impossible d'enregistrer la couverture de ce livre.") { before ->
+            val cover = coverUrlOrNull(coverUrl) ?: error("Adresse de couverture refusée")
+            if (before.coverUrl != null) return@mutateBook null
+            before.copy(coverUrl = cover, googleBooksId = before.googleBooksId ?: googleBooksId)
         }
 
     // La date de fin est dérivée à chaque transition de statut plutôt que laissée à l'écran : un seul

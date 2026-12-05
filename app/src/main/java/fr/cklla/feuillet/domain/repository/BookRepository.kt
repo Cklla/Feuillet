@@ -80,6 +80,13 @@ interface BookRepository {
     suspend fun updateSynopsis(id: String, synopsis: String?, source: SynopsisSource, fetchedAt: Long): Resource<Unit>
 
     /**
+     * Pose la couverture d'un livre qui n'en a pas (adresse en `https://` seulement), et l'identifiant
+     * Google Books s'il manque. Sans effet si une couverture existe déjà : celle d'un autre appareil ou
+     * choisie à l'ajout n'est jamais écrasée.
+     */
+    suspend fun setCover(id: String, coverUrl: String, googleBooksId: String?): Resource<Unit>
+
+    /**
      * Retire un livre de la bibliothèque (ses tomes lus partent avec lui). Si c'était le dernier tome de
      * sa saga, la saga, qui n'a rien de propre à conserver, est supprimée avec lui.
      */

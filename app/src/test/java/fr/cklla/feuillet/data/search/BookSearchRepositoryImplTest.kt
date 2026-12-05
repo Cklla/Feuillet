@@ -8,6 +8,7 @@ import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaApi
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaCatalog
 import fr.cklla.feuillet.data.remote.mangabaka.RequestBudget
 import fr.cklla.feuillet.domain.model.BookKind
+import fr.cklla.feuillet.domain.repository.CoverLookup
 import fr.cklla.feuillet.domain.repository.SearchSource
 import fr.cklla.feuillet.domain.search.SearchResult
 import fr.cklla.feuillet.domain.util.TimeSource
@@ -228,6 +229,21 @@ class BookSearchRepositoryImplTest {
         val bon = FakeGoogle { listOf(hit("g5", "SHINING")) }
         assertEquals("g5", repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, bon).withCover(roman).googleBooksId)
         assertEquals(listOf("q:Shining Stephen King"), bon.calls)
+    }
+
+    @Test
+    fun `lookupCover distingue une panne d'une absence de couverture`() = runTest {
+        val roman = SearchResult(key = "bnf:x", kind = BookKind.ROMAN, title = "Shining", isbn13 = "9782253035596")
+        fun repo(google: FakeGoogle) = repository(FakeBnf { bnfFixture("vide.xml") }, FakeMangaBaka { mbFixture("vide.json") }, google)
+
+        assertEquals(CoverLookup.Failed, repo(FakeGoogle { throw IOException("quota") }).lookupCover(roman))
+
+        val sansCouverture = repo(FakeGoogle { emptyList() }).lookupCover(roman) as CoverLookup.Done
+        assertNull(sansCouverture.result.coverUrl)
+
+        // L'ISBN répond sans couverture, puis la recherche par titre tombe en panne : rien ne prouve qu'il n'y en a pas.
+        val enPanneTardive = FakeGoogle { q -> if (q.startsWith("978")) listOf(hit("g", "Shining", q, cover = null)) else throw IOException("quota") }
+        assertEquals(CoverLookup.Failed, repo(enPanneTardive).lookupCover(roman))
     }
 
     @Test

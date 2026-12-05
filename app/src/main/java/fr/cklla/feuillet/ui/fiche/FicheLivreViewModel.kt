@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.cklla.feuillet.domain.cover.RefreshCoverUseCase
 import fr.cklla.feuillet.domain.model.Book
 import fr.cklla.feuillet.domain.model.BookKind
 import fr.cklla.feuillet.domain.model.MAX_NOTES_LENGTH
@@ -58,6 +59,7 @@ class FicheLivreViewModel @Inject constructor(
     private val setVolumeRead: SetVolumeReadUseCase,
     private val timeSource: TimeSource,
     translateSynopsis: TranslateSynopsisUseCase,
+    refreshCover: RefreshCoverUseCase,
 ) : ViewModel() {
 
     private val bookId: String = savedStateHandle[FeuilletDestinations.LIVRE_ARG_ID] ?: ""
@@ -104,6 +106,8 @@ class FicheLivreViewModel @Inject constructor(
     )
 
     init {
+        // Une seule tentative par ouverture de la fiche ; le cas d'usage décide s'il y a quelque chose à chercher.
+        viewModelScope.launch { refreshCover(bookId) }
         viewModelScope.launch {
             notesDraft.filterNotNull().debounce(NOTES_SAVE_DELAY_MILLIS).collect { saveNotes(it) }
         }

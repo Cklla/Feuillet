@@ -8,6 +8,7 @@ import fr.cklla.feuillet.data.remote.bnf.BnfQuery
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaCatalog
 import fr.cklla.feuillet.data.remote.mangabaka.MangaBakaSeries
 import fr.cklla.feuillet.domain.repository.BookSearchRepository
+import fr.cklla.feuillet.domain.repository.CoverLookup
 import fr.cklla.feuillet.domain.repository.SearchOutcome
 import fr.cklla.feuillet.domain.repository.SearchSource
 import fr.cklla.feuillet.domain.model.BookKind
@@ -67,26 +68,33 @@ class BookSearchRepositoryImpl(
         SearchOutcome(results = (resolved + rescue).take(SearchResolver.MAX_RESULTS), unavailable = unavailable)
     }
 
-    override suspend fun withCover(result: SearchResult): SearchResult {
-        if (result.kind != BookKind.ROMAN || result.coverUrl != null) return result
+    override suspend fun withCover(result: SearchResult): SearchResult =
+        (lookupCover(result) as? CoverLookup.Done)?.result ?: result
+
+    override suspend fun lookupCover(result: SearchResult): CoverLookup {
+        if (result.kind != BookKind.ROMAN || result.coverUrl != null) return CoverLookup.Done(result)
         val isbn = result.isbn13
         val query = listOfNotNull(result.title, result.authors.firstOrNull()).joinToString(" ")
+        // Une requête en panne est distinguée d'une réponse vide : seule la seconde veut dire « pas de couverture ».
+        var failed = false
+        suspend fun <T> call(block: suspend () -> T): T? = attempt(block).also { if (it == null) failed = true }
 
         // Par ISBN : plusieurs fiches peuvent porter le même ISBN, et seules certaines ont une couverture.
-        val byIsbn = if (isbn != null) attempt { googleBooks.byIsbn(isbn) } ?: return result else emptyList()
+        val byIsbn = if (isbn != null) call { googleBooks.byIsbn(isbn) } ?: return CoverLookup.Failed else emptyList()
         // Sans ISBN, seul un livre de même titre est accepté : une couverture d'un autre livre serait pire que le gabarit.
-        val titled = if (isbn == null) attempt { googleBooks.search(query) }.orEmpty().filter { sameTitle(result, it) } else emptyList()
+        val titled = if (isbn == null) call { googleBooks.search(query) }.orEmpty().filter { sameTitle(result, it) } else emptyList()
         var chosen = (byIsbn + titled).firstOrNull { it.coverUrl != null }
 
         // Aucune fiche de cet ISBN n'a de couverture (fréquent pour les éditions récentes) : le même livre
         // d'une autre édition (même titre, même auteur) en a souvent une.
         if (chosen == null && isbn != null) {
-            chosen = attempt { googleBooks.search(query) }.orEmpty()
+            chosen = call { googleBooks.search(query) }.orEmpty()
                 .firstOrNull { it.coverUrl != null && sameTitle(result, it) && sharesAuthor(result.authors, it.authors) }
         }
+        if (chosen == null && failed) return CoverLookup.Failed
 
         val id = (chosen ?: byIsbn.firstOrNull() ?: titled.firstOrNull())?.id ?: result.googleBooksId
-        return result.copy(coverUrl = chosen?.coverUrl ?: result.coverUrl, googleBooksId = id)
+        return CoverLookup.Done(result.copy(coverUrl = chosen?.coverUrl ?: result.coverUrl, googleBooksId = id))
     }
 
     /**

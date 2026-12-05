@@ -11,6 +11,9 @@ import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.SynopsisTranslator
 import fr.cklla.feuillet.domain.repository.TranslationResult
 import fr.cklla.feuillet.domain.repository.TranslationSource
+import fr.cklla.feuillet.domain.cover.RefreshCoverUseCase
+import fr.cklla.feuillet.testing.FakeCoverAttempts
+import fr.cklla.feuillet.testing.FakeCoverSearch
 import fr.cklla.feuillet.domain.synopsis.TranslateSynopsisUseCase
 import fr.cklla.feuillet.domain.usecase.SetVolumeReadUseCase
 import fr.cklla.feuillet.domain.util.TimeSource
@@ -77,6 +80,7 @@ class FicheLivreViewModelTest {
             setVolumeRead = SetVolumeReadUseCase(repo, volumeRepo),
             timeSource = timeSource,
             translateSynopsis = TranslateSynopsisUseCase(repo, translator, timeSource),
+            refreshCover = RefreshCoverUseCase(repo, FakeCoverSearch(), FakeCoverAttempts(), timeSource),
         )
         backgroundScope.launch(dispatcher) { vm.uiState.collect { } }
         runCurrent()

@@ -53,6 +53,7 @@ class TranslateSynopsisUseCaseTest {
         override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> = error("inutilisé")
         override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> = error("inutilisé")
         override suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit> = error("inutilisé")
+        override suspend fun setCover(id: String, coverUrl: String, googleBooksId: String?): Resource<Unit> = error("inutilisé")
     }
 
     private class FakeTranslator(var answer: () -> TranslationResult) : SynopsisTranslator {
