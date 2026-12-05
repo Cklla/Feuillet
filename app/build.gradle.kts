@@ -66,10 +66,14 @@ android {
         // (CI, autre machine) sans configuration de signature, tant qu'on ne publie pas depuis là.
         if (keystoreProperties.isNotEmpty()) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                // storeFile : chemin absolu, ou relatif à la racine du dépôt (là où vit keystore.properties).
+                fun required(key: String) = requireNotNull(keystoreProperties.getProperty(key)) {
+                    "keystore.properties : la clé « $key » est absente"
+                }
+                storeFile = rootProject.file(required("storeFile"))
+                storePassword = required("storePassword")
+                keyAlias = required("keyAlias")
+                keyPassword = required("keyPassword")
             }
         }
     }

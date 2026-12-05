@@ -7,6 +7,7 @@ import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
 import java.io.InputStream
 import java.io.StringReader
+import javax.xml.parsers.SAXParser
 import javax.xml.parsers.SAXParserFactory
 
 /** La réponse n'est pas du XML de la BnF exploitable (corps tronqué, page d'erreur HTML…). */
@@ -37,10 +38,13 @@ object BnfUnimarcParser {
 
     private class RawRecord(val ark: String, val fields: MutableList<Field> = mutableListOf())
 
-    fun parse(stream: InputStream): BnfPage {
+    fun parse(stream: InputStream): BnfPage = parse(stream, newParser())
+
+    /** Le moteur est injectable pour tester le résolveur d'entités sans le refus de DTD du moteur par défaut. */
+    internal fun parse(stream: InputStream, parser: SAXParser): BnfPage {
         val handler = Handler()
         try {
-            newParser().parse(InputSource(stream), handler)
+            parser.parse(InputSource(stream), handler)
         } catch (e: Exception) {
             throw BnfParseException("Réponse BnF illisible", e)
         }

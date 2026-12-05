@@ -19,7 +19,8 @@ En cours, Lu et Abandonné.
 ## Build de release
 
 Le build de release est signé si un fichier `keystore.properties` (non versionné) existe à la racine
-avec `storeFile`, `storePassword`, `keyAlias` et `keyPassword` ; il exige alors aussi `SUPABASE_URL`,
+avec `storeFile` (chemin absolu, ou relatif à la racine du dépôt), `storePassword`, `keyAlias` et
+`keyPassword` ; il exige alors aussi `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY` et `GOOGLE_WEB_CLIENT_ID` dans `local.properties`. Sans `keystore.properties`,
 `./gradlew assembleRelease` produit un APK non signé.
 

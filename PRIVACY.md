@@ -32,19 +32,21 @@ publicitaire, pas de statistiques d'usage ni de rapport de plantage envoyés à 
 ## Services tiers interrogés
 
 - **BnF (catalogue général)** : reçoit les termes de recherche (titre, auteur, ISBN) depuis
-  l'application. Les résumés français de ses notices sont enregistrés dans le suivi avec leur date de
-  récupération (Licence ouverte).
-- **MangaBaka** : reçoit les termes de recherche des manga depuis l'application. Ses titres,
-  couvertures et résumés sont des données de tiers, utilisées à titre personnel et non commercial.
+  l'application, et voit l'adresse IP de l'appareil. Les résumés français de ses notices sont
+  enregistrés dans le suivi avec leur date de récupération (Licence ouverte).
+- **MangaBaka** : reçoit les termes de recherche des manga depuis l'application, et voit l'adresse IP
+  de l'appareil. Ses titres, couvertures et résumés sont des données de tiers, utilisées à titre
+  personnel et non commercial.
 - **Google Books**, par une fonction Supabase (`feuillet-google-books`) : reçoit les termes de
   recherche en repli de la BnF et pour trouver une couverture. Aucun texte descriptif de Google Books
   (résumé, extrait) n'est enregistré ; seules les données bibliographiques et l'adresse de la
   couverture le sont.
 - **Traduction automatique** : quand un résumé n'existe qu'en anglais, la fonction Supabase
   `feuillet-traduction` reçoit uniquement la source (`MANGABAKA` ou `GOOGLE_BOOKS`) et l'identifiant
-  du livre ; elle relit elle-même le résumé à la source puis l'envoie à **Anthropic**
-  pour traduction. Aucune donnée de compte n'est transmise à Anthropic. Les résumés traduits à partir
-  de MangaBaka sont enregistrés ; ceux de Google Books ne le sont jamais.
+  du livre chez cette source (pas un identifiant de Feuillet) ; elle relit elle-même le résumé à la
+  source puis l'envoie à **Anthropic** pour traduction. Aucune donnée de compte n'est transmise à
+  Anthropic. Les résumés traduits à partir de MangaBaka sont enregistrés ; ceux de Google Books ne le
+  sont jamais.
 - **Serveurs d'images** des sources : les couvertures sont chargées directement depuis leurs
   adresses ; ces serveurs voient donc l'adresse IP de l'appareil.
 - **Supabase** (authentification, base, fonctions) et **Google** (connexion) : voir plus haut.
