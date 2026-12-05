@@ -295,6 +295,45 @@ class BookRepositoryImplTest {
     }
 
     @Test
+    fun `setCover pose la couverture et l'identifiant Google et n'envoie que ces colonnes`() = runTest {
+        val id = add(roman())
+
+        repository.setCover(id, "https://books.google.com/c?id=g1", "g1")
+
+        val book = repository.observeBookById(id).first()!!
+        assertEquals("https://books.google.com/c?id=g1", book.coverUrl)
+        assertEquals("g1", book.googleBooksId)
+        assertEquals(setOf("cover_url", "google_books_id"), outbox.pending.last().changedColumns())
+    }
+
+    @Test
+    fun `setCover n'ecrase jamais une couverture existante et ne met rien en file`() = runTest {
+        val id = add(roman().copy(coverUrl = "https://exemple.test/a.jpg", googleBooksId = "ancien"))
+        val queued = outbox.pending.size
+
+        assertTrue(repository.setCover(id, "https://exemple.test/b.jpg", "nouveau") is Resource.Success)
+
+        val book = repository.observeBookById(id).first()!!
+        assertEquals("https://exemple.test/a.jpg", book.coverUrl)
+        assertEquals("ancien", book.googleBooksId)
+        assertEquals(queued, outbox.pending.size)
+    }
+
+    @Test
+    fun `setCover garde l'identifiant Google deja connu et refuse une adresse qui n'est pas en https`() = runTest {
+        val id = add(roman().copy(googleBooksId = "connu"))
+
+        repository.setCover(id, "https://exemple.test/a.jpg", "autre")
+        assertEquals("connu", repository.observeBookById(id).first()!!.googleBooksId)
+
+        val sans = add(roman())
+        val queued = outbox.pending.size
+        assertTrue(repository.setCover(sans, "http://exemple.test/a.jpg", "g") is Resource.Error)
+        assertNull(repository.observeBookById(sans).first()!!.coverUrl)
+        assertEquals(queued, outbox.pending.size)
+    }
+
+    @Test
     fun `deleteBook retire le livre et ne laisse que la suppression en file`() = runTest {
         val id = add(roman())
 

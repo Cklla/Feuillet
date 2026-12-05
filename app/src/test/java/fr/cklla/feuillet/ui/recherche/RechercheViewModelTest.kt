@@ -8,6 +8,7 @@ import fr.cklla.feuillet.domain.model.Saga
 import fr.cklla.feuillet.domain.model.SynopsisSource
 import fr.cklla.feuillet.domain.repository.BookRepository
 import fr.cklla.feuillet.domain.repository.BookSearchRepository
+import fr.cklla.feuillet.domain.repository.CoverLookup
 import fr.cklla.feuillet.domain.repository.SearchOutcome
 import fr.cklla.feuillet.domain.repository.SearchSource
 import fr.cklla.feuillet.domain.search.SearchResult
@@ -51,6 +52,7 @@ class RechercheViewModelTest {
             coverCalls += result.key
             return result.copy(coverUrl = "https://exemple.test/${result.key}.jpg")
         }
+        override suspend fun lookupCover(result: SearchResult) = CoverLookup.Done(withCover(result))
     }
 
     private class FakeBooks : BookRepository {
@@ -91,6 +93,7 @@ class RechercheViewModelTest {
         override suspend fun setOwnsPaper(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
         override suspend fun setOwnsDigital(id: String, owns: Boolean): Resource<Unit> = error("non utilisé")
         override suspend fun setVolumeCount(id: String, count: Int?): Resource<Unit> = error("non utilisé")
+        override suspend fun setCover(id: String, coverUrl: String, googleBooksId: String?): Resource<Unit> = error("non utilisé")
     }
 
     private fun roman(key: String, title: String = "Shining") = SearchResult(key = key, kind = BookKind.ROMAN, title = title, authors = listOf("Stephen King"), isbn13 = null)
@@ -360,6 +363,7 @@ class RechercheViewModelTest {
         val search = object : BookSearchRepository {
             override suspend fun search(query: String) = SearchOutcome(listOf(roman("a")))
             override suspend fun withCover(result: SearchResult) = result
+            override suspend fun lookupCover(result: SearchResult) = CoverLookup.Done(result)
         }
         val books = FakeBooks()
         val vm = viewModel(search, books)

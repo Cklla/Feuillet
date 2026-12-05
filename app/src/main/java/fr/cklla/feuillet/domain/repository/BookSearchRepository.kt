@@ -25,4 +25,19 @@ interface BookSearchRepository {
      * aucune. Une seule requête, par ISBN quand il est connu ; sans réponse, le résultat est rendu tel quel.
      */
     suspend fun withCover(result: SearchResult): SearchResult
+
+    /**
+     * Comme [withCover], mais distingue une panne (réseau, quota) d'une absence de couverture : une
+     * panne ne doit pas compter comme un essai.
+     */
+    suspend fun lookupCover(result: SearchResult): CoverLookup
+}
+
+/** Issue d'une recherche de couverture. */
+sealed interface CoverLookup {
+    /** Les catalogues ont répondu ; [result] porte la couverture trouvée, ou aucune. */
+    data class Done(val result: SearchResult) : CoverLookup
+
+    /** Aucune réponse exploitable : on pourra réessayer. */
+    data object Failed : CoverLookup
 }
