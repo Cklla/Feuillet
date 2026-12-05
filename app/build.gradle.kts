@@ -39,8 +39,8 @@ android {
         applicationId = "fr.cklla.feuillet"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -175,8 +175,6 @@ dependencies {
 
     // Réseau : recherche dans les catalogues de livres (le suivi lui-même vit dans Room et Supabase).
     implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.moshi)
-    implementation(libs.moshi.kotlin)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
