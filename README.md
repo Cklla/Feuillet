@@ -24,11 +24,17 @@ avec `storeFile`, `storePassword`, `keyAlias` et `keyPassword` ; il exige alors 
 `./gradlew assembleRelease` produit un APK non signé.
 
 ```
-./gradlew assembleRelease
+./gradlew assembleRelease   # APK
+./gradlew bundleRelease     # bundle pour le Play Store
 ```
 
-L'empreinte SHA-1 du certificat de release doit être déclarée sur le client OAuth Android du projet
-Google Cloud, sans quoi la connexion Google est refusée.
+Distribuée par le Play Store, l'application est signée par la clé de signature gérée par Google : c'est
+l'empreinte SHA-1 de cette clé (Play Console, « Intégrité de l'application »), et non celle du keystore
+local, qui doit figurer sur un client OAuth Android. Chaque envoi exige un `versionCode` supérieur au
+précédent (`app/build.gradle.kts`).
+
+Les empreintes SHA-1 utilisées doivent être déclarées sur des clients OAuth Android du projet Google
+Cloud, sans quoi la connexion Google est refusée.
 
 ## Limites connues
 

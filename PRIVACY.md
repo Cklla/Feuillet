@@ -1,8 +1,8 @@
 # Politique de confidentialité
 
-Feuillet est une application personnelle de suivi de lecture, non distribuée publiquement (pas de
-présence sur le Play Store) : ce document décrit les données traitées pour toute personne qui
-l'installe à partir des sources de ce dépôt.
+Feuillet est une application personnelle de suivi de lecture, distribuée seulement à quelques
+testeurs invités (test interne sur le Play Store), sans publication publique : ce document décrit les
+données traitées pour toute personne qui l'utilise.
 
 ## Données traitées
 
