@@ -23,6 +23,9 @@ create table feuillet.owned_volume (
         on delete cascade
 );
 
+-- Les politiques filtrent sur `user_id` : même index que pour `read_volume`.
+create index owned_volume_user_id_idx on feuillet.owned_volume (user_id);
+
 alter table feuillet.owned_volume enable row level security;
 
 create policy "tomes possédés : lecture de ses lignes" on feuillet.owned_volume

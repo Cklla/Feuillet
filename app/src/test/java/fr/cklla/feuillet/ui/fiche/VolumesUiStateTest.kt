@@ -53,7 +53,7 @@ class VolumesUiStateTest {
 
     @Test
     fun `les tomes possedes se comptent parmi les cases`() {
-        val state = volumesUiState(volumeCount = 5, read = setOf(1), owned = setOf(1, 2, 4))
+        val state = volumesUiState(volumeCount = 5, read = setOf(1), ownedVolumes = setOf(1, 2, 4))
 
         assertEquals(3, state.ownedCount)
         assertEquals(1, state.readCount)
@@ -62,12 +62,12 @@ class VolumesUiStateTest {
 
     @Test
     fun `un tome possede au-dela du nombre de tomes parus agrandit la grille`() {
-        assertEquals(listOf(1, 2, 3, 4, 5, 6), volumesUiState(volumeCount = 3, read = setOf(1), owned = setOf(6)).cells)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), volumesUiState(volumeCount = 3, read = setOf(1), ownedVolumes = setOf(6)).cells)
     }
 
     @Test
     fun `sans nombre de tomes parus la grille propose le tome qui suit le plus avance possede`() {
-        assertEquals(listOf(1, 2, 3, 4, 5), volumesUiState(volumeCount = null, read = setOf(1), owned = setOf(4)).cells)
+        assertEquals(listOf(1, 2, 3, 4, 5), volumesUiState(volumeCount = null, read = setOf(1), ownedVolumes = setOf(4)).cells)
     }
 
     @Test
@@ -79,9 +79,18 @@ class VolumesUiStateTest {
 
     @Test
     fun `tout marquer possede suppose un nombre de tomes connu et un tome manquant`() {
-        assertTrue(volumesUiState(3, emptySet(), owned = setOf(1)).canMarkAllOwned)
-        assertFalse(volumesUiState(3, emptySet(), owned = setOf(1, 2, 3)).canMarkAllOwned)
-        assertFalse(volumesUiState(null, emptySet(), owned = setOf(1)).canMarkAllOwned)
+        assertTrue(volumesUiState(3, emptySet(), ownedVolumes = setOf(1)).canMarkAllOwned)
+        assertFalse(volumesUiState(3, emptySet(), ownedVolumes = setOf(1, 2, 3)).canMarkAllOwned)
+        assertFalse(volumesUiState(null, emptySet(), ownedVolumes = setOf(1)).canMarkAllOwned)
         assertFalse(volumesUiState(1, emptySet()).canMarkAllOwned)
+    }
+
+    @Test
+    fun `un tome unique ignore les tomes possedes restes d'une serie plus longue`() {
+        val state = volumesUiState(volumeCount = 1, read = emptySet(), ownedVolumes = setOf(1, 2, 5))
+
+        assertEquals(listOf(1), state.cells)
+        assertEquals(0, state.ownedCount)
+        assertTrue(state.owned.isEmpty())
     }
 }
