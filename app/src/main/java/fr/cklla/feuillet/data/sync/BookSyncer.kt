@@ -6,6 +6,7 @@ import fr.cklla.feuillet.data.local.SagaDao
 import fr.cklla.feuillet.data.local.TransactionRunner
 import fr.cklla.feuillet.data.local.VolumeDao
 import fr.cklla.feuillet.data.local.entity.PendingOperationEntity
+import fr.cklla.feuillet.data.local.entity.OwnedVolumeEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
 import fr.cklla.feuillet.data.remote.MissingReferenceException
 import fr.cklla.feuillet.data.remote.PermanentRemoteException
@@ -148,6 +149,7 @@ class BookSyncer @Inject constructor(
                 val pendingSagaInserts = pending.targetsOf(PendingOperationKind.INSERT_SAGA)
                 val pendingBookInserts = pending.targetsOf(PendingOperationKind.INSERT_BOOK)
                 val pendingAdds = pending.volumesByBook(PendingOperationKind.ADD_VOLUMES)
+                val pendingOwnedAdds = pending.volumesByBook(PendingOperationKind.ADD_OWNED_VOLUMES)
 
                 val remoteSagaIds = snapshot.sagas.mapTo(mutableSetOf()) { it.id }
                 val sagasToSend = sagaDao.getAllIds().filter { it !in remoteSagaIds && it !in pendingSagaInserts }
@@ -166,7 +168,16 @@ class BookSyncer @Inject constructor(
                 volumesToSend.forEach { (bookId, numbers) ->
                     outboxDao.enqueueVolumes(PendingOperationKind.ADD_VOLUMES, bookId, numbers)
                 }
-                sagasToSend.isNotEmpty() || booksToSend.isNotEmpty() || volumesToSend.isNotEmpty()
+                val ownedToSend = volumeDao.getAllOwnedOnce()
+                    .groupBy({ it.bookId }, { it.volume })
+                    .mapValues { (bookId, numbers) ->
+                        numbers.toSet() - snapshot.ownedVolumes[bookId].orEmpty() - pendingOwnedAdds[bookId].orEmpty()
+                    }
+                    .filterValues { it.isNotEmpty() }
+                ownedToSend.forEach { (bookId, numbers) ->
+                    outboxDao.enqueueVolumes(PendingOperationKind.ADD_OWNED_VOLUMES, bookId, numbers)
+                }
+                sagasToSend.isNotEmpty() || booksToSend.isNotEmpty() || volumesToSend.isNotEmpty() || ownedToSend.isNotEmpty()
             }
         }
         // Après la validation de la transaction : un arrêt entre les deux rejoue la mise en file, qui
@@ -181,6 +192,7 @@ class BookSyncer @Inject constructor(
             generation++
             transactions.run {
                 volumeDao.clearAll()
+                volumeDao.clearAllOwned()
                 bookDao.clearAll()
                 sagaDao.clearAll()
                 outboxDao.clearAll()
@@ -233,6 +245,8 @@ class BookSyncer @Inject constructor(
             PendingOperationKind.DELETE_BOOK -> remote.deleteBook(id)
             PendingOperationKind.ADD_VOLUMES -> remote.addReadVolumes(id, operation.volumeNumbers())
             PendingOperationKind.REMOVE_VOLUMES -> remote.removeReadVolumes(id, operation.volumeNumbers())
+            PendingOperationKind.ADD_OWNED_VOLUMES -> remote.addOwnedVolumes(id, operation.volumeNumbers())
+            PendingOperationKind.REMOVE_OWNED_VOLUMES -> remote.removeOwnedVolumes(id, operation.volumeNumbers())
             null -> SyncLog.warn("Opération inconnue ignorée (${operation.kind})", IllegalStateException(operation.kind))
         }
     }
@@ -275,6 +289,7 @@ class BookSyncer @Inject constructor(
             PendingOperationKind.DELETE_BOOK,
         )
         val pendingVolumes = pending.volumesByBook(PendingOperationKind.ADD_VOLUMES, PendingOperationKind.REMOVE_VOLUMES)
+        val pendingOwned = pending.volumesByBook(PendingOperationKind.ADD_OWNED_VOLUMES, PendingOperationKind.REMOVE_OWNED_VOLUMES)
 
         // Sagas d'abord : un livre qui s'y rattache ne doit pas pointer vers une saga absente.
         val remoteSagaIds = snapshot.sagas.mapTo(mutableSetOf()) { it.id }
@@ -308,6 +323,7 @@ class BookSyncer @Inject constructor(
 
         val existingIds = bookDao.getAllIds().toSet()
         val localVolumes = volumeDao.getAllReadOnce().groupBy({ it.bookId }, { it.volume })
+        val localOwned = volumeDao.getAllOwnedOnce().groupBy({ it.bookId }, { it.volume })
         snapshot.books.filter { it.id in existingIds }.forEach { book ->
             val local = localVolumes[book.id].orEmpty().toSet()
             val inFlight = pendingVolumes[book.id].orEmpty()
@@ -317,6 +333,15 @@ class BookSyncer @Inject constructor(
             if (desired != local) {
                 volumeDao.deleteAllForBook(book.id)
                 volumeDao.insertAll(desired.map { ReadVolumeEntity(book.id, it) })
+            }
+            // Mêmes règles pour les tomes possédés, avec leurs propres opérations en attente : un tome
+            // lu en cours d'envoi ne protège pas le même numéro côté possession.
+            val ownedHere = localOwned[book.id].orEmpty().toSet()
+            val ownedInFlight = pendingOwned[book.id].orEmpty()
+            val ownedDesired = (snapshot.ownedVolumes[book.id].orEmpty() - ownedInFlight) + (ownedHere intersect ownedInFlight)
+            if (ownedDesired != ownedHere) {
+                volumeDao.deleteAllOwnedForBook(book.id)
+                volumeDao.insertAllOwned(ownedDesired.map { OwnedVolumeEntity(book.id, it) })
             }
         }
     }

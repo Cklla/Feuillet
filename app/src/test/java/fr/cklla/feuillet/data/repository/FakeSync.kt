@@ -38,6 +38,9 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
     /** Tomes lus par livre. */
     val volumes = MutableStateFlow<Map<String, Set<Int>>>(emptyMap())
 
+    /** Tomes possédés par livre. */
+    val ownedVolumes = MutableStateFlow<Map<String, Set<Int>>>(emptyMap())
+
     /** Coupure réseau : toute opération lève une [IOException]. */
     var offline = false
 
@@ -66,6 +69,8 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
     val deletedBookIds = mutableListOf<String>()
     val addedVolumes = mutableListOf<Pair<String, Set<Int>>>()
     val removedVolumes = mutableListOf<Pair<String, Set<Int>>>()
+    val addedOwnedVolumes = mutableListOf<Pair<String, Set<Int>>>()
+    val removedOwnedVolumes = mutableListOf<Pair<String, Set<Int>>>()
 
     /** Ordre global des écritures reçues, pour vérifier qu'une saga précède ses livres, et un livre ses tomes. */
     val writeLog = mutableListOf<String>()
@@ -75,7 +80,7 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
         if (changesCallCount <= failedChangesAttempts) error("Échec d'écoute simulé")
         checkOnline()
         emit(Unit)
-        emitAll(combine(sagas, books, volumes) { _, _, _ -> }.drop(1))
+        emitAll(combine(sagas, books, volumes, ownedVolumes) { _, _, _, _ -> }.drop(1))
     }
 
     /** Écoute qui ne s'établit jamais : ni signal ni erreur. */
@@ -85,7 +90,7 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
         checkOnline()
         fetchCount++
         if (fetchCount <= failedFetches) throw IOException("Lecture impossible (simulé)")
-        val snapshot = RemoteSnapshot(sagas.value, books.value, volumes.value)
+        val snapshot = RemoteSnapshot(sagas.value, books.value, volumes.value, ownedVolumes.value)
         onFetch?.invoke()
         return snapshot
     }
@@ -133,6 +138,7 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
         writeLog += "delete:$bookId"
         books.update { list -> list.filterNot { it.id == bookId } }
         volumes.update { it - bookId }
+        ownedVolumes.update { it - bookId }
     }
 
     override suspend fun addReadVolumes(bookId: String, volumes: Set<Int>) {
@@ -148,6 +154,21 @@ class FakeRemoteBookDataSource : RemoteBookDataSource {
         removedVolumes += bookId to volumes
         writeLog += "remove:$bookId"
         this.volumes.update { it + (bookId to (it[bookId].orEmpty() - volumes)) }
+    }
+
+    override suspend fun addOwnedVolumes(bookId: String, volumes: Set<Int>) {
+        checkWritable()
+        requireBook(bookId)
+        addedOwnedVolumes += bookId to volumes
+        writeLog += "addOwned:$bookId"
+        this.ownedVolumes.update { it + (bookId to (it[bookId].orEmpty() + volumes)) }
+    }
+
+    override suspend fun removeOwnedVolumes(bookId: String, volumes: Set<Int>) {
+        checkWritable()
+        removedOwnedVolumes += bookId to volumes
+        writeLog += "removeOwned:$bookId"
+        this.ownedVolumes.update { it + (bookId to (it[bookId].orEmpty() - volumes)) }
     }
 
     private fun requireBook(bookId: String) {

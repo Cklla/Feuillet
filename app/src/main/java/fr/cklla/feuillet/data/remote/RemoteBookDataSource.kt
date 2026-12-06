@@ -50,13 +50,20 @@ interface RemoteBookDataSource {
 
     /** Retire [volumes] des tomes lus ; un tome déjà absent est ignoré. */
     suspend fun removeReadVolumes(bookId: String, volumes: Set<Int>)
+
+    /** Marque [volumes] comme possédés ; un tome déjà possédé est ignoré. */
+    suspend fun addOwnedVolumes(bookId: String, volumes: Set<Int>)
+
+    /** Retire [volumes] des tomes possédés ; un tome déjà absent est ignoré. */
+    suspend fun removeOwnedVolumes(bookId: String, volumes: Set<Int>)
 }
 
-/** Contenu du serveur : sagas, livres, et tomes lus par identifiant de livre. */
+/** Contenu du serveur : sagas, livres, et tomes lus et possédés par identifiant de livre. */
 data class RemoteSnapshot(
     val sagas: List<Saga>,
     val books: List<Book>,
     val readVolumes: Map<String, Set<Int>>,
+    val ownedVolumes: Map<String, Set<Int>> = emptyMap(),
 )
 
 /**

@@ -139,6 +139,8 @@ private fun FicheContent(book: Book, state: FicheLivreUiState, viewModel: FicheL
                 state = volumes,
                 onToggle = viewModel::onVolumeToggled,
                 onMarkAll = viewModel::onMarkAllVolumesRead,
+                onToggleOwned = viewModel::onVolumeOwnedToggled,
+                onMarkAllOwned = viewModel::onMarkAllVolumesOwned,
                 onEditCount = { showVolumeCountDialog = true },
             )
         }

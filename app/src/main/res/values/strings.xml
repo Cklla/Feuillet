@@ -78,6 +78,21 @@
         <item quantity="many">%1$d tomes lus</item>
         <item quantity="other">%1$d tomes lus</item>
     </plurals>
+    <string name="fiche_volumes_mode_read">Lus</string>
+    <string name="fiche_volumes_mode_owned">Possédés</string>
+    <plurals name="fiche_volumes_owned_progress">
+        <item quantity="one">%1$d tome possédé sur %2$d</item>
+        <item quantity="many">%1$d tomes possédés sur %2$d</item>
+        <item quantity="other">%1$d tomes possédés sur %2$d</item>
+    </plurals>
+    <plurals name="fiche_volumes_owned_progress_unknown">
+        <item quantity="one">%1$d tome possédé</item>
+        <item quantity="many">%1$d tomes possédés</item>
+        <item quantity="other">%1$d tomes possédés</item>
+    </plurals>
+    <string name="fiche_volume_state_read">lu</string>
+    <string name="fiche_volume_state_owned">possédé</string>
+    <string name="fiche_volume_state_none">ni lu ni possédé</string>
     <string name="fiche_volumes_next">Prochain tome : %1$d</string>
     <string name="fiche_volumes_completed">Tous les tomes parus sont lus</string>
     <string name="fiche_volumes_count_known">%1$d tomes parus</string>

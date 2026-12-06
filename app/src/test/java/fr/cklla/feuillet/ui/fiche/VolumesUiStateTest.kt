@@ -50,4 +50,38 @@ class VolumesUiStateTest {
     fun `un trou plus bas que le nombre de tomes reste a cocher`() {
         assertTrue(volumesUiState(3, setOf(2, 3)).canMarkAll)
     }
+
+    @Test
+    fun `les tomes possedes se comptent parmi les cases`() {
+        val state = volumesUiState(volumeCount = 5, read = setOf(1), owned = setOf(1, 2, 4))
+
+        assertEquals(3, state.ownedCount)
+        assertEquals(1, state.readCount)
+        assertEquals(setOf(1, 2, 4), state.owned)
+    }
+
+    @Test
+    fun `un tome possede au-dela du nombre de tomes parus agrandit la grille`() {
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), volumesUiState(volumeCount = 3, read = setOf(1), owned = setOf(6)).cells)
+    }
+
+    @Test
+    fun `sans nombre de tomes parus la grille propose le tome qui suit le plus avance possede`() {
+        assertEquals(listOf(1, 2, 3, 4, 5), volumesUiState(volumeCount = null, read = setOf(1), owned = setOf(4)).cells)
+    }
+
+    @Test
+    fun `seule une serie suit sa collection`() {
+        assertFalse(volumesUiState(volumeCount = 1, read = emptySet()).tracksOwnership)
+        assertTrue(volumesUiState(volumeCount = 2, read = emptySet()).tracksOwnership)
+        assertTrue(volumesUiState(volumeCount = null, read = emptySet()).tracksOwnership)
+    }
+
+    @Test
+    fun `tout marquer possede suppose un nombre de tomes connu et un tome manquant`() {
+        assertTrue(volumesUiState(3, emptySet(), owned = setOf(1)).canMarkAllOwned)
+        assertFalse(volumesUiState(3, emptySet(), owned = setOf(1, 2, 3)).canMarkAllOwned)
+        assertFalse(volumesUiState(null, emptySet(), owned = setOf(1)).canMarkAllOwned)
+        assertFalse(volumesUiState(1, emptySet()).canMarkAllOwned)
+    }
 }

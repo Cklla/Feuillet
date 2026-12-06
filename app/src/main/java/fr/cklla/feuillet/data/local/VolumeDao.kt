@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import fr.cklla.feuillet.data.local.entity.OwnedVolumeEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -36,4 +37,28 @@ interface VolumeDao {
 
     @Query("DELETE FROM read_volume")
     suspend fun clearAll()
+
+    @Query("SELECT * FROM owned_volume WHERE bookId = :bookId")
+    fun observeOwned(bookId: String): Flow<List<OwnedVolumeEntity>>
+
+    @Query("SELECT * FROM owned_volume WHERE bookId = :bookId")
+    suspend fun getOwnedOnce(bookId: String): List<OwnedVolumeEntity>
+
+    @Query("SELECT * FROM owned_volume")
+    suspend fun getAllOwnedOnce(): List<OwnedVolumeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun markOwned(volume: OwnedVolumeEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllOwned(volumes: List<OwnedVolumeEntity>)
+
+    @Query("DELETE FROM owned_volume WHERE bookId = :bookId AND volume = :volume")
+    suspend fun markNotOwned(bookId: String, volume: Int)
+
+    @Query("DELETE FROM owned_volume WHERE bookId = :bookId")
+    suspend fun deleteAllOwnedForBook(bookId: String)
+
+    @Query("DELETE FROM owned_volume")
+    suspend fun clearAllOwned()
 }

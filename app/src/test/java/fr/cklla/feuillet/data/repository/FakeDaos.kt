@@ -6,6 +6,7 @@ import fr.cklla.feuillet.data.local.SagaDao
 import fr.cklla.feuillet.data.local.TransactionRunner
 import fr.cklla.feuillet.data.local.VolumeDao
 import fr.cklla.feuillet.data.local.entity.BookEntity
+import fr.cklla.feuillet.data.local.entity.OwnedVolumeEntity
 import fr.cklla.feuillet.data.local.entity.PendingOperationEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
 import fr.cklla.feuillet.data.local.entity.SagaEntity
@@ -148,6 +149,35 @@ class FakeVolumeDao : VolumeDao {
 
     override suspend fun clearAll() {
         read.update { emptyList() }
+    }
+
+    private val owned = MutableStateFlow<List<OwnedVolumeEntity>>(emptyList())
+
+    override fun observeOwned(bookId: String): Flow<List<OwnedVolumeEntity>> =
+        owned.map { list -> list.filter { it.bookId == bookId } }
+
+    override suspend fun getOwnedOnce(bookId: String): List<OwnedVolumeEntity> = owned.value.filter { it.bookId == bookId }
+
+    override suspend fun getAllOwnedOnce(): List<OwnedVolumeEntity> = owned.value
+
+    override suspend fun markOwned(volume: OwnedVolumeEntity) {
+        owned.update { list -> if (list.contains(volume)) list else list + volume }
+    }
+
+    override suspend fun insertAllOwned(volumes: List<OwnedVolumeEntity>) {
+        owned.update { list -> list + volumes.filterNot { list.contains(it) } }
+    }
+
+    override suspend fun markNotOwned(bookId: String, volume: Int) {
+        owned.update { list -> list.filterNot { it.bookId == bookId && it.volume == volume } }
+    }
+
+    override suspend fun deleteAllOwnedForBook(bookId: String) {
+        owned.update { list -> list.filterNot { it.bookId == bookId } }
+    }
+
+    override suspend fun clearAllOwned() {
+        owned.update { emptyList() }
     }
 }
 

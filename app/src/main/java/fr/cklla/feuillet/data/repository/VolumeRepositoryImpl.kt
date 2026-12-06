@@ -4,6 +4,7 @@ import fr.cklla.feuillet.data.local.BookDao
 import fr.cklla.feuillet.data.local.OutboxDao
 import fr.cklla.feuillet.data.local.TransactionRunner
 import fr.cklla.feuillet.data.local.VolumeDao
+import fr.cklla.feuillet.data.local.entity.OwnedVolumeEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
 import fr.cklla.feuillet.data.sync.OutboxScheduler
 import fr.cklla.feuillet.data.sync.PendingOperationKind
@@ -72,8 +73,43 @@ class VolumeRepositoryImpl @Inject constructor(
             onFailure = { Resource.Error("Impossible de marquer ces tomes comme lus.", it) },
         )
 
-    // Le serveur refuse un tome lu pour un roman (la clé étrangère impose le type MANGA) : l'écrire
-    // dans Room afficherait un tome coché que l'envoi ne pourrait jamais confirmer.
+    override fun observeOwnedVolumes(bookId: String): Flow<Set<Int>> =
+        volumeDao.observeOwned(bookId).map { entities -> entities.map { it.volume }.toSet() }
+
+    override suspend fun setVolumeOwned(bookId: String, volume: Int, owned: Boolean): Resource<Unit> =
+        runCatching {
+            val changed = transactions.run {
+                if (!isMangaWithValidVolume(bookId, volume)) return@run false
+                if (owned) volumeDao.markOwned(OwnedVolumeEntity(bookId, volume)) else volumeDao.markNotOwned(bookId, volume)
+                val kind = if (owned) PendingOperationKind.ADD_OWNED_VOLUMES else PendingOperationKind.REMOVE_OWNED_VOLUMES
+                outboxDao.enqueueVolumes(kind, bookId, setOf(volume))
+                true
+            }
+            if (changed) outboxScheduler.requestFlush()
+        }.fold(
+            onSuccess = { Resource.Success(Unit) },
+            onFailure = { Resource.Error("Impossible de mettre à jour ce tome.", it) },
+        )
+
+    override suspend fun markVolumesOwned(bookId: String, volumes: Set<Int>): Resource<Unit> =
+        runCatching {
+            val changed = transactions.run {
+                if (!isManga(bookId)) return@run false
+                val alreadyOwned = volumeDao.getOwnedOnce(bookId).map { it.volume }.toSet()
+                val added = volumes.filter { isValidVolume(it) }.toSet() - alreadyOwned
+                if (added.isEmpty()) return@run false
+                volumeDao.insertAllOwned(added.map { OwnedVolumeEntity(bookId, it) })
+                outboxDao.enqueueVolumes(PendingOperationKind.ADD_OWNED_VOLUMES, bookId, added)
+                true
+            }
+            if (changed) outboxScheduler.requestFlush()
+        }.fold(
+            onSuccess = { Resource.Success(Unit) },
+            onFailure = { Resource.Error("Impossible de marquer ces tomes comme possédés.", it) },
+        )
+
+    // Le serveur refuse un tome lu ou possédé pour un roman (la clé étrangère impose le type MANGA) :
+    // l'écrire dans Room afficherait un tome coché que l'envoi ne pourrait jamais confirmer.
     private suspend fun isManga(bookId: String): Boolean =
         bookDao.getByIdOnce(bookId)?.kind == BookKind.MANGA.name
 

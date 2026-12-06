@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import fr.cklla.feuillet.data.local.AppDatabase
+import fr.cklla.feuillet.data.local.AppMigrations
 import fr.cklla.feuillet.data.local.BookDao
 import fr.cklla.feuillet.data.local.OutboxDao
 import fr.cklla.feuillet.data.local.RoomTransactionRunner
@@ -24,7 +25,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "feuillet.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "feuillet.db")
+            .addMigrations(*AppMigrations.ALL)
+            .build()
 
     @Provides
     fun provideTransactionRunner(runner: RoomTransactionRunner): TransactionRunner = runner
