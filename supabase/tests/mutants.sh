@@ -7,16 +7,19 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.."
 migration="$(ls supabase/migrations/*feuillet_schema.sql)"
+migration_tomes_possedes="$(ls supabase/migrations/*feuillet_owned_volume.sql)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 echecs=0
 
-# Arguments : nom du mutant, motif sed appliqué à la migration.
+# Arguments : nom du mutant, motif sed, migration visée (facultatif : celle du schéma). Toutes les
+# migrations sont rejouées ; seule la migration visée est altérée.
 mutant() {
-    local nom="$1" motif="$2"
+    local nom="$1" motif="$2" cible="${3:-$migration}"
     mkdir "$tmp/$nom"
-    sed -E "$motif" "$migration" >"$tmp/$nom/$(basename "$migration")"
-    if cmp -s "$migration" "$tmp/$nom/$(basename "$migration")"; then
+    cp supabase/migrations/*.sql "$tmp/$nom/"
+    sed -E "$motif" "$cible" >"$tmp/$nom/$(basename "$cible")"
+    if cmp -s "$cible" "$tmp/$nom/$(basename "$cible")"; then
         echo "MUTANT INVALIDE (le motif ne change rien) : $nom" >&2
         echecs=$((echecs + 1))
         return
@@ -69,6 +72,32 @@ mutant cascade_tomes \
 # Realtime : une table de feuillet manque à la publication.
 mutant realtime_incomplet \
     's/add table feuillet.saga, feuillet.book, feuillet.read_volume;/add table feuillet.saga, feuillet.book;/'
+
+# Tomes possédés : mêmes protections que les tomes lus, sur la migration qui crée leur table.
+mutant possedes_lecture_ouverte \
+    '/create policy "tomes possédés : lecture de ses lignes"/,/;/ s/using \(user_id = \(select auth.uid\(\)\)\)/using (true)/' \
+    "$migration_tomes_possedes"
+mutant possedes_insertion_ouverte \
+    '/create policy "tomes possédés : insertion de ses lignes"/,/;/ s/with check \(user_id = \(select auth.uid\(\)\)\)/with check (true)/' \
+    "$migration_tomes_possedes"
+mutant possedes_sans_type \
+    "s/check \(kind = 'MANGA'\)/check (kind in ('MANGA', 'ROMAN'))/" \
+    "$migration_tomes_possedes"
+mutant possedes_sans_rls \
+    's/^alter table feuillet.owned_volume enable row level security;//' \
+    "$migration_tomes_possedes"
+mutant possedes_sans_cascade \
+    '/foreign key \(book_id, user_id, kind\)/,/;/ s/on delete cascade//' \
+    "$migration_tomes_possedes"
+mutant possedes_droit_update \
+    's/^grant select, insert, delete on feuillet.owned_volume to authenticated;/grant select, insert, update, delete on feuillet.owned_volume to authenticated;/' \
+    "$migration_tomes_possedes"
+mutant possedes_borne \
+    's/check \(volume between 0 and 9999\)/check (volume >= 0)/' \
+    "$migration_tomes_possedes"
+mutant possedes_hors_realtime \
+    's/^alter publication supabase_realtime add table feuillet.owned_volume;//' \
+    "$migration_tomes_possedes"
 
 # La migration touche un schéma qui ne lui appartient pas.
 mutant objet_dans_public \
