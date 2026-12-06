@@ -1,5 +1,6 @@
 package fr.cklla.feuillet.data.sync
 
+import fr.cklla.feuillet.data.local.entity.OwnedVolumeEntity
 import fr.cklla.feuillet.data.local.entity.ReadVolumeEntity
 import fr.cklla.feuillet.data.remote.PermanentRemoteException
 import fr.cklla.feuillet.data.repository.FakeAuthRepository
@@ -588,5 +589,114 @@ class BookSyncerTest {
         syncer.clearLocalData()
 
         assertNull(initialUpload.markedFor())
+    }
+
+    // --- tomes possédés ---
+
+    private suspend fun ownedOf(bookId: String) = volumeDao.getOwnedOnce(bookId).map { it.volume }.toSet()
+
+    @Test
+    fun `flush envoie les tomes possedes apres le livre`() = runTest {
+        storeLocally(berserk)
+        outbox.enqueueBookInsert("berserk")
+        outbox.enqueueVolumes(PendingOperationKind.ADD_OWNED_VOLUMES, "berserk", setOf(1, 2))
+        outbox.enqueueVolumes(PendingOperationKind.REMOVE_OWNED_VOLUMES, "berserk", setOf(9))
+
+        assertEquals(FlushResult.DONE, syncer.flush())
+
+        assertEquals(listOf("insert:berserk", "addOwned:berserk", "removeOwned:berserk"), remote.writeLog)
+        assertEquals(listOf("berserk" to setOf(1, 2)), remote.addedOwnedVolumes)
+        assertEquals(listOf("berserk" to setOf(9)), remote.removedOwnedVolumes)
+        assertTrue(remote.addedVolumes.isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `le miroir recopie les tomes possedes du serveur`() = runTest {
+        remote.books.value = listOf(berserk)
+        remote.ownedVolumes.value = mapOf("berserk" to setOf(1, 2, 5))
+
+        assertTrue(syncer.mirror())
+
+        assertEquals(setOf(1, 2, 5), ownedOf("berserk"))
+        assertTrue(volumesOf("berserk").isEmpty())
+    }
+
+    @Test
+    fun `le miroir retire un tome possede que le serveur n'a plus`() = runTest {
+        storeLocally(berserk)
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 1), OwnedVolumeEntity("berserk", 2)))
+        remote.books.value = listOf(berserk)
+        remote.ownedVolumes.value = mapOf("berserk" to setOf(1))
+
+        assertTrue(syncer.mirror())
+
+        assertEquals(setOf(1), ownedOf("berserk"))
+    }
+
+    @Test
+    fun `le miroir ne touche pas aux tomes possedes ayant une operation en attente`() = runTest {
+        storeLocally(berserk)
+        // Local : tome 2 acquis hors ligne, tome 1 retiré hors ligne. Serveur : 1 possédé, 3 acquis ailleurs.
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 2)))
+        outbox.enqueueVolumes(PendingOperationKind.ADD_OWNED_VOLUMES, "berserk", setOf(2))
+        outbox.enqueueVolumes(PendingOperationKind.REMOVE_OWNED_VOLUMES, "berserk", setOf(1))
+        remote.books.value = listOf(berserk)
+        remote.ownedVolumes.value = mapOf("berserk" to setOf(1, 3))
+
+        assertTrue(syncer.mirror())
+
+        assertEquals(setOf(2, 3), ownedOf("berserk"))
+    }
+
+    @Test
+    fun `une operation de tome lu en attente ne protege pas le meme numero cote possession`() = runTest {
+        storeLocally(berserk)
+        outbox.enqueueVolumes(PendingOperationKind.ADD_VOLUMES, "berserk", setOf(2))
+        volumeDao.insertAll(listOf(ReadVolumeEntity("berserk", 2)))
+        remote.books.value = listOf(berserk)
+        remote.ownedVolumes.value = mapOf("berserk" to setOf(2))
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 7)))
+
+        assertTrue(syncer.mirror())
+
+        // Le serveur fait foi pour la possession (7 n'y est pas), le tome lu 2 reste protégé.
+        assertEquals(setOf(2), ownedOf("berserk"))
+        assertEquals(setOf(2), volumesOf("berserk"))
+    }
+
+    @Test
+    fun `un livre deja sur le serveur recoit les tomes possedes qu'il n'a pas`() = runTest {
+        storeLocally(berserk)
+        remote.books.value = listOf(berserk)
+        remote.ownedVolumes.value = mapOf("berserk" to setOf(1))
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 1), OwnedVolumeEntity("berserk", 2)))
+
+        assertTrue(syncer.enqueueLocalOnFirstSync())
+
+        val operation = outbox.pending.single()
+        assertEquals(PendingOperationKind.ADD_OWNED_VOLUMES, operation.operationKind)
+        assertEquals(setOf(2), operation.volumeNumbers())
+    }
+
+    @Test
+    fun `supprimer un livre cote serveur emporte ses tomes possedes`() = runTest {
+        storeLocally(berserk)
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 1)))
+        remote.books.value = emptyList()
+
+        assertTrue(syncer.mirror())
+
+        assertTrue(bookDao.getAllIds().isEmpty())
+    }
+
+    @Test
+    fun `clearLocalData vide aussi les tomes possedes`() = runTest {
+        storeLocally(berserk)
+        volumeDao.insertAllOwned(listOf(OwnedVolumeEntity("berserk", 1)))
+
+        syncer.clearLocalData()
+
+        assertTrue(volumeDao.getAllOwnedOnce().isEmpty())
     }
 }

@@ -55,7 +55,7 @@ const val NOTES_SAVE_DELAY_MILLIS = 600L
 class FicheLivreViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val books: BookRepository,
-    volumeRepository: VolumeRepository,
+    private val volumeRepository: VolumeRepository,
     private val setVolumeRead: SetVolumeReadUseCase,
     private val timeSource: TimeSource,
     translateSynopsis: TranslateSynopsisUseCase,
@@ -74,6 +74,11 @@ class FicheLivreViewModel @Inject constructor(
         .map { it?.takeIf { book -> book.kind == BookKind.MANGA }?.id }
         .distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(emptySet()) else volumeRepository.observeReadVolumes(id) }
+
+    private val ownedVolumes: Flow<Set<Int>> = bookFlow
+        .map { it?.takeIf { book -> book.kind == BookKind.MANGA }?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptySet()) else volumeRepository.observeOwnedVolumes(id) }
 
     private val bookState: Flow<FicheLivreUiState> = combine(
         bookFlow,
@@ -96,9 +101,9 @@ class FicheLivreViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<FicheLivreUiState> = combine(bookState, readVolumes) { state, read ->
+    val uiState: StateFlow<FicheLivreUiState> = combine(bookState, readVolumes, ownedVolumes) { state, read, owned ->
         val manga = state.book?.takeIf { it.kind == BookKind.MANGA }
-        state.copy(volumes = manga?.let { volumesUiState(it.volumeCount, read) })
+        state.copy(volumes = manga?.let { volumesUiState(it.volumeCount, read, owned) })
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -145,6 +150,22 @@ class FicheLivreViewModel @Inject constructor(
     }
 
     fun onMarkAllVolumesRead() = write { setVolumeRead.markAllRead(bookId) }
+
+    /**
+     * Coche le tome s'il n'est pas possédé, le décoche sinon. La possession n'a aucun effet sur le
+     * statut : elle ne passe pas par le cas d'usage des tomes lus.
+     */
+    fun onVolumeOwnedToggled(volume: Int) {
+        val volumes = uiState.value.volumes?.takeIf { it.tracksOwnership } ?: return
+        write { volumeRepository.setVolumeOwned(bookId, volume, volume !in volumes.owned) }
+    }
+
+    /** Marque possédés tous les tomes parus ; sans nombre de tomes parus, il n'y a rien de borné à cocher. */
+    fun onMarkAllVolumesOwned() {
+        val volumes = uiState.value.volumes?.takeIf { it.tracksOwnership } ?: return
+        val count = volumes.volumeCount ?: return
+        write { volumeRepository.markVolumesOwned(bookId, (1..count).toSet()) }
+    }
 
     /** Nombre de tomes parus ; `null` pour dire qu'il est inconnu. Ne change jamais le statut. */
     fun onVolumeCountChanged(count: Int?) = write { books.setVolumeCount(bookId, count) }

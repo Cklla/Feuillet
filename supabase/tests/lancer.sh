@@ -67,6 +67,7 @@ passe() {
     fi
 
     executer supabase/tests/rls.sql
+    executer supabase/tests/rls_tomes_possedes.sql
     docker rm -f "$conteneur" >/dev/null
 }
 

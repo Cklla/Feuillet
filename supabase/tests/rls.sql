@@ -438,7 +438,7 @@ do $$ begin
     assert not has_function_privilege('authenticated', 'feuillet.set_updated_at()', 'execute'), 'authenticated peut exécuter la fonction du déclencheur';
     assert (select bool_and(relrowsecurity) from pg_class
             where relnamespace = 'feuillet'::regnamespace and relkind = 'r'), 'RLS inactive sur une table de feuillet';
-    assert (select count(*) from pg_class where relnamespace = 'feuillet'::regnamespace and relkind = 'r') = 3,
+    assert (select count(*) from pg_class where relnamespace = 'feuillet'::regnamespace and relkind = 'r') = 4,
         'nombre de tables inattendu dans feuillet';
     assert (select count(*) from pg_policies where schemaname = 'feuillet' and tablename = 'saga') = 4, 'politiques de saga';
     assert (select count(*) from pg_policies where schemaname = 'feuillet' and tablename = 'book') = 4, 'politiques de book';
@@ -447,11 +447,11 @@ do $$ begin
         'une politique de feuillet vise un autre rôle que authenticated';
 end $$;
 
--- Realtime : les trois tables de feuillet rejoignent la publication, les autres y restent.
+-- Realtime : les quatre tables de feuillet rejoignent la publication, les autres y restent.
 do $$ begin
-    assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'feuillet') = 3,
+    assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'feuillet') = 4,
         'tables de feuillet absentes de la publication Realtime';
-    assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 5,
+    assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 6,
         'la publication Realtime a un contenu inattendu';
     assert exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'temoin'),
         'public.temoin a quitté la publication Realtime';

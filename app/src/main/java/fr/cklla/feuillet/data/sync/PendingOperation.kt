@@ -18,6 +18,8 @@ enum class PendingOperationKind {
     DELETE_BOOK,
     ADD_VOLUMES,
     REMOVE_VOLUMES,
+    ADD_OWNED_VOLUMES,
+    REMOVE_OWNED_VOLUMES,
 }
 
 val PendingOperationEntity.operationKind: PendingOperationKind?
@@ -84,8 +86,15 @@ suspend fun OutboxDao.enqueueSagaDelete(sagaId: String) {
     insert(PendingOperationEntity(kind = PendingOperationKind.DELETE_SAGA.name, targetId = sagaId))
 }
 
+private val VOLUME_KINDS = setOf(
+    PendingOperationKind.ADD_VOLUMES,
+    PendingOperationKind.REMOVE_VOLUMES,
+    PendingOperationKind.ADD_OWNED_VOLUMES,
+    PendingOperationKind.REMOVE_OWNED_VOLUMES,
+)
+
 suspend fun OutboxDao.enqueueVolumes(kind: PendingOperationKind, bookId: String, volumes: Set<Int>) {
-    require(kind == PendingOperationKind.ADD_VOLUMES || kind == PendingOperationKind.REMOVE_VOLUMES)
+    require(kind in VOLUME_KINDS)
     if (volumes.isEmpty()) return
     insert(PendingOperationEntity(kind = kind.name, targetId = bookId, volumes = volumes.sorted().joinToString(",")))
 }

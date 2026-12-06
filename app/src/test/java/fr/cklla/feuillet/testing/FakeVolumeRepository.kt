@@ -14,6 +14,8 @@ class FakeVolumeRepository(
     val read: MutableStateFlow<Map<String, Set<Int>>> = MutableStateFlow(emptyMap()),
 ) : VolumeRepository {
 
+    val owned = MutableStateFlow<Map<String, Set<Int>>>(emptyMap())
+
     val calls = mutableListOf<String>()
     var failWrites = false
 
@@ -25,6 +27,25 @@ class FakeVolumeRepository(
         read.value = read.value + (bookId to transform(read.value[bookId].orEmpty()))
         onWrite()
         return Resource.Success(Unit)
+    }
+
+    private fun updateOwned(bookId: String, transform: (Set<Int>) -> Set<Int>): Resource<Unit> {
+        if (failWrites) return Resource.Error("échec")
+        owned.value = owned.value + (bookId to transform(owned.value[bookId].orEmpty()))
+        onWrite()
+        return Resource.Success(Unit)
+    }
+
+    override fun observeOwnedVolumes(bookId: String): Flow<Set<Int>> = owned.map { it[bookId].orEmpty() }
+
+    override suspend fun setVolumeOwned(bookId: String, volume: Int, owned: Boolean): Resource<Unit> {
+        calls += "setVolumeOwned($bookId, $volume, $owned)"
+        return updateOwned(bookId) { if (owned) it + volume else it - volume }
+    }
+
+    override suspend fun markVolumesOwned(bookId: String, volumes: Set<Int>): Resource<Unit> {
+        calls += "markVolumesOwned($bookId, ${volumes.sorted()})"
+        return updateOwned(bookId) { it + volumes }
     }
 
     override fun observeReadVolumes(bookId: String): Flow<Set<Int>> = read.map { it[bookId].orEmpty() }

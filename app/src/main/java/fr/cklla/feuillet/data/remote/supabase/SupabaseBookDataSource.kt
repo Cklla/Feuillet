@@ -48,7 +48,9 @@ class SupabaseBookDataSource @Inject constructor(
         val volumeChanges = channel.postgresChangeFlow<PostgresAction>(schema = SCHEMA) { table = TABLE_VOLUME }
         launch { sagaChanges.collect { send(Unit) } }
         launch { bookChanges.collect { send(Unit) } }
+        val ownedChanges = channel.postgresChangeFlow<PostgresAction>(schema = SCHEMA) { table = TABLE_OWNED_VOLUME }
         launch { volumeChanges.collect { send(Unit) } }
+        launch { ownedChanges.collect { send(Unit) } }
         // Les événements survenus pendant une coupure ne sont pas rejoués : chaque (re)abonnement
         // déclenche donc une lecture complète.
         launch { channel.status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.collect { send(Unit) } }
@@ -94,10 +96,19 @@ class SupabaseBookDataSource @Inject constructor(
                 range(from, to)
             }.decodeList<ReadVolumeRow>()
         }
+        val ownedVolumes = fetchAllPages(PAGE_SIZE) { from, to ->
+            requireSession()
+            client.postgrest.from(SCHEMA, TABLE_OWNED_VOLUME).select {
+                order("book_id", Order.ASCENDING)
+                order("volume", Order.ASCENDING)
+                range(from, to)
+            }.decodeList<ReadVolumeRow>()
+        }
         return RemoteSnapshot(
             sagas = sagas.map { it.toSaga() },
             books = books.mapNotNull { it.toBookOrNull() },
             readVolumes = volumes.groupBy({ it.bookId }, { it.volume }).mapValues { it.value.toSet() },
+            ownedVolumes = ownedVolumes.groupBy({ it.bookId }, { it.volume }).mapValues { it.value.toSet() },
         )
     }
 
@@ -137,9 +148,14 @@ class SupabaseBookDataSource @Inject constructor(
 
     // `ignoreDuplicates` : « on conflict do nothing », un tome déjà lu n'est pas une erreur. C'est le
     // seul upsert de l'application.
-    override suspend fun addReadVolumes(bookId: String, volumes: Set<Int>) = write {
+    override suspend fun addReadVolumes(bookId: String, volumes: Set<Int>) = write { addVolumes(TABLE_VOLUME, bookId, volumes) }
+
+    // Même écriture pour les tomes possédés : seconde (et dernière) exception à « pas d'upsert ».
+    override suspend fun addOwnedVolumes(bookId: String, volumes: Set<Int>) = write { addVolumes(TABLE_OWNED_VOLUME, bookId, volumes) }
+
+    private suspend fun addVolumes(table: String, bookId: String, volumes: Set<Int>) {
         volumes.sorted().chunked(WRITE_CHUNK_SIZE).forEach { chunk ->
-            client.postgrest.from(SCHEMA, TABLE_VOLUME).upsert(chunk.map { it.toReadVolumeRow(bookId) }) {
+            client.postgrest.from(SCHEMA, table).upsert(chunk.map { it.toReadVolumeRow(bookId) }) {
                 onConflict = "book_id,volume"
                 ignoreDuplicates = true
             }
@@ -148,9 +164,13 @@ class SupabaseBookDataSource @Inject constructor(
 
     // Un seul filtre `volume in (...)` plutôt qu'une condition par tome : l'URL reste courte même
     // pour une série de plusieurs centaines de tomes.
-    override suspend fun removeReadVolumes(bookId: String, volumes: Set<Int>) = write {
+    override suspend fun removeReadVolumes(bookId: String, volumes: Set<Int>) = write { removeVolumes(TABLE_VOLUME, bookId, volumes) }
+
+    override suspend fun removeOwnedVolumes(bookId: String, volumes: Set<Int>) = write { removeVolumes(TABLE_OWNED_VOLUME, bookId, volumes) }
+
+    private suspend fun removeVolumes(table: String, bookId: String, volumes: Set<Int>) {
         volumes.sorted().chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
-            client.postgrest.from(SCHEMA, TABLE_VOLUME).delete {
+            client.postgrest.from(SCHEMA, table).delete {
                 filter {
                     eq("book_id", bookId)
                     isIn("volume", chunk)
@@ -199,6 +219,7 @@ class SupabaseBookDataSource @Inject constructor(
         const val TABLE_SAGA = "saga"
         const val TABLE_BOOK = "book"
         const val TABLE_VOLUME = "read_volume"
+        const val TABLE_OWNED_VOLUME = "owned_volume"
         const val PAGE_SIZE = 1000
         const val WRITE_CHUNK_SIZE = 500
         const val DELETE_CHUNK_SIZE = 200

@@ -60,6 +60,7 @@ internal data class SagaRow(
     @SerialName("bnf_ark") val bnfArk: String?,
 )
 
+// Forme commune de `read_volume` et `owned_volume` : (livre, numéro de tome).
 @Serializable
 internal data class ReadVolumeRow(
     @SerialName("book_id") val bookId: String,

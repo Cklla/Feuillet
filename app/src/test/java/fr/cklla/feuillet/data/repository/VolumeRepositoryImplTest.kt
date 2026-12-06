@@ -152,4 +152,91 @@ class VolumeRepositoryImplTest {
 
         assertEquals(listOf(setOf(1), setOf(2)), outbox.pending.map { it.volumeNumbers() })
     }
+
+    @Test
+    fun `cocher un tome possede le fait apparaitre sans toucher aux tomes lus`() = runTest {
+        addBook("m", BookKind.MANGA)
+
+        repository.setVolumeOwned("m", 4, owned = true)
+
+        assertEquals(setOf(4), repository.observeOwnedVolumes("m").first())
+        assertTrue(repository.observeReadVolumes("m").first().isEmpty())
+        assertEquals(listOf(Triple(PendingOperationKind.ADD_OWNED_VOLUMES, "m", setOf(4))), operations())
+        assertEquals(1, scheduler.requestCount)
+    }
+
+    @Test
+    fun `decocher un tome possede le retire et le signale au serveur`() = runTest {
+        addBook("m", BookKind.MANGA)
+        repository.setVolumeOwned("m", 4, owned = true)
+        repository.setVolumeRead("m", 4, read = true)
+
+        repository.setVolumeOwned("m", 4, owned = false)
+
+        assertTrue(repository.observeOwnedVolumes("m").first().isEmpty())
+        assertEquals(setOf(4), repository.observeReadVolumes("m").first())
+        assertEquals(PendingOperationKind.REMOVE_OWNED_VOLUMES, outbox.pending.last().operationKind)
+    }
+
+    @Test
+    fun `un roman ou un livre inconnu n'a pas de tomes possedes`() = runTest {
+        addBook("r", BookKind.ROMAN)
+
+        repository.setVolumeOwned("r", 1, owned = true)
+        repository.markVolumesOwned("r", setOf(1, 2))
+        repository.setVolumeOwned("inconnu", 1, owned = true)
+
+        assertTrue(volumeDao.getAllOwnedOnce().isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `un numero de tome possede hors des bornes du serveur n'est ni garde ni envoye`() = runTest {
+        addBook("m", BookKind.MANGA)
+
+        repository.setVolumeOwned("m", -1, owned = true)
+        repository.setVolumeOwned("m", 10_000, owned = true)
+        repository.markVolumesOwned("m", setOf(-1, 10_000))
+
+        assertTrue(volumeDao.getAllOwnedOnce().isEmpty())
+        assertTrue(outbox.pending.isEmpty())
+    }
+
+    @Test
+    fun `marquer des tomes possedes envoie un seul lot sans les tomes deja possedes`() = runTest {
+        addBook("m", BookKind.MANGA)
+        repository.setVolumeOwned("m", 2, owned = true)
+
+        repository.markVolumesOwned("m", setOf(1, 2, 3))
+
+        assertEquals(setOf(1, 2, 3), repository.observeOwnedVolumes("m").first())
+        assertEquals(
+            listOf(
+                Triple(PendingOperationKind.ADD_OWNED_VOLUMES, "m", setOf(2)),
+                Triple(PendingOperationKind.ADD_OWNED_VOLUMES, "m", setOf(1, 3)),
+            ),
+            operations(),
+        )
+    }
+
+    @Test
+    fun `tout marquer possede quand tout l'est deja n'ajoute rien a la file`() = runTest {
+        addBook("m", BookKind.MANGA)
+        repository.markVolumesOwned("m", setOf(1, 2))
+        val before = outbox.pending.size
+
+        repository.markVolumesOwned("m", setOf(1, 2))
+
+        assertEquals(before, outbox.pending.size)
+    }
+
+    @Test
+    fun `les tomes possedes sont isoles par serie`() = runTest {
+        addBook("m", BookKind.MANGA)
+        addBook("n", BookKind.MANGA)
+
+        repository.setVolumeOwned("m", 1, owned = true)
+
+        assertTrue(repository.observeOwnedVolumes("n").first().isEmpty())
+    }
 }

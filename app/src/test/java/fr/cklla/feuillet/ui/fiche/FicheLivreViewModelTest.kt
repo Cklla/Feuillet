@@ -391,4 +391,80 @@ class FicheLivreViewModelTest {
         assertTrue(vm.uiState.value.writeFailed)
         assertEquals(ReadStatus.A_LIRE, vm.uiState.value.book?.status)
     }
+
+    @Test
+    fun `un manga montre ses tomes possedes a cote des tomes lus`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(status = ReadStatus.EN_COURS))
+        volumeRepo.read.value = mapOf("b1" to setOf(1))
+        volumeRepo.owned.value = mapOf("b1" to setOf(1, 3))
+
+        val volumes = viewModel().uiState.value.volumes!!
+
+        assertEquals(setOf(1, 3), volumes.owned)
+        assertEquals(2, volumes.ownedCount)
+        assertEquals(1, volumes.readCount)
+    }
+
+    @Test
+    fun `cocher un tome possede l'ecrit sans changer le statut ni les tomes lus`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        val vm = viewModel()
+
+        vm.onVolumeOwnedToggled(2)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeOwned(b1, 2, true)"), volumeRepo.calls)
+        assertEquals(setOf(2), vm.uiState.value.volumes?.owned)
+        assertTrue(vm.uiState.value.volumes?.read.orEmpty().isEmpty())
+        assertEquals(ReadStatus.A_LIRE, vm.uiState.value.book?.status)
+    }
+
+    @Test
+    fun `toucher un tome possede le decoche`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        volumeRepo.owned.value = mapOf("b1" to setOf(1, 2))
+        val vm = viewModel()
+
+        vm.onVolumeOwnedToggled(2)
+        runCurrent()
+
+        assertEquals(listOf("setVolumeOwned(b1, 2, false)"), volumeRepo.calls)
+        assertEquals(setOf(1), vm.uiState.value.volumes?.owned)
+    }
+
+    @Test
+    fun `tout marquer possede couvre les tomes parus sans changer le statut`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga)
+        val vm = viewModel()
+
+        vm.onMarkAllVolumesOwned()
+        runCurrent()
+
+        assertEquals(listOf("markVolumesOwned(b1, [1, 2, 3])"), volumeRepo.calls)
+        assertEquals(ReadStatus.A_LIRE, vm.uiState.value.book?.status)
+    }
+
+    @Test
+    fun `un tome unique ne suit pas de collection`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(volumeCount = 1))
+        val vm = viewModel()
+
+        vm.onVolumeOwnedToggled(1)
+        vm.onMarkAllVolumesOwned()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.volumes!!.tracksOwnership)
+        assertTrue(volumeRepo.calls.isEmpty())
+    }
+
+    @Test
+    fun `sans nombre de tomes parus, tout marquer possede ne fait rien`() = runTest(dispatcher) {
+        repo.library.value = listOf(manga.copy(volumeCount = null))
+        val vm = viewModel()
+
+        vm.onMarkAllVolumesOwned()
+        runCurrent()
+
+        assertTrue(volumeRepo.calls.isEmpty())
+    }
 }
