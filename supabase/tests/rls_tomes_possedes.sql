@@ -140,6 +140,8 @@ do $$ begin
     assert (select count(*) from pg_policies where schemaname = 'feuillet' and tablename = 'owned_volume') = 3, 'politiques de owned_volume';
     assert not exists (select 1 from pg_policies where schemaname = 'feuillet' and tablename = 'owned_volume' and roles <> '{authenticated}'),
         'une politique de owned_volume vise un autre rôle que authenticated';
+    assert exists (select 1 from pg_indexes where schemaname = 'feuillet' and tablename = 'owned_volume' and indexname = 'owned_volume_user_id_idx'),
+        'index sur user_id absent de owned_volume';
     assert exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'feuillet' and tablename = 'owned_volume'),
         'owned_volume absente de la publication Realtime';
 end $$;

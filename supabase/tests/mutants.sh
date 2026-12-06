@@ -95,6 +95,9 @@ mutant possedes_droit_update \
 mutant possedes_borne \
     's/check \(volume between 0 and 9999\)/check (volume >= 0)/' \
     "$migration_tomes_possedes"
+mutant possedes_sans_index \
+    's/^create index owned_volume_user_id_idx.*;$//' \
+    "$migration_tomes_possedes"
 mutant possedes_hors_realtime \
     's/^alter publication supabase_realtime add table feuillet.owned_volume;//' \
     "$migration_tomes_possedes"

@@ -40,7 +40,10 @@ data class VolumesUiState(
 /** Un manga dont le dernier tome est le premier est un tome unique, pas une série. */
 fun isOneShot(volumeCount: Int?): Boolean = volumeCount == 1
 
-fun volumesUiState(volumeCount: Int?, read: Set<Int>, owned: Set<Int> = emptySet()): VolumesUiState {
+fun volumesUiState(volumeCount: Int?, read: Set<Int>, ownedVolumes: Set<Int> = emptySet()): VolumesUiState {
+    // Un tome unique ne montre pas sa collection : des tomes possédés restés d'une époque où la série
+    // en comptait davantage ne doivent ni agrandir la grille ni être comptés.
+    val owned = if (isOneShot(volumeCount)) emptySet() else ownedVolumes
     val next = computeNextVolume(volumeCount, read)
     val furthest = (read + owned).filter { it >= 1 }.maxOrNull() ?: 0
     val last = if (volumeCount != null) maxOf(volumeCount, furthest) else furthest + 1
